@@ -18,7 +18,7 @@ class Book(models.Model):
     # Category 클래스와 N:1 관계 형성 필드
     # 데이터 무결성을 위해 CASCADE 설정.
     # -> Category 인스턴스 삭제 시, 이 인스턴스와 연결된 Book 인스턴스들도 같이 삭제.
-    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='books')
     # 제목
     title = models.CharField(max_length=30)
     # 설명
@@ -52,7 +52,7 @@ class Thread(models.Model):
     # Book 클래스와 N:1 관계 형성 필드
     # 데이터 무결성을 위해 CASCADE 설정.
     # -> Book 인스턴스 삭제 시, 이 인스턴스와 연결된 Thread 인스턴스들도 같이 삭제.
-    book = models.ForeignKey(Book, on_delete=models.CASCADE)
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name='threads')
     # 제목
     title = models.CharField(max_length=30)
     # 내용
@@ -72,7 +72,7 @@ class Comment(models.Model):
     # Thread 클래스와 N:1 관계 형성 필드
     # 데이터 무결성을 위해 CASCADE 설정.
     # -> Thread 인스턴스 삭제 시, 이 인스턴스와 연결된 Comment 인스턴스들도 같이 삭제.
-    thread = models.ForeignKey(Thread, on_delete=models.CASCADE)
+    thread = models.ForeignKey(Thread, on_delete=models.CASCADE, related_name='comments')
     # 댓글 내용
     content = models.TextField()
     # 데이터 생성 시각

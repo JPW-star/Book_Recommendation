@@ -6,7 +6,7 @@ from .models import Category, Book, Thread, Comment
 class CategoryListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ("id", "name")
+        fields = ("id", "name",)
 
 
 # Book 관련 serializer -------------------------------------
@@ -14,7 +14,7 @@ class CategoryListSerializer(serializers.ModelSerializer):
 class BookListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
-        fields = ("id", "title", "author", "isbn", "cover")
+        fields = ("id", "title", "author", "isbn", "cover",)
 
 
 # 단일 도서 상세용 serializer
@@ -30,7 +30,7 @@ class BookSerializer(serializers.ModelSerializer):
     class ThreadDetailSerializer(serializers.ModelSerializer):
         class Meta:
             model = Thread
-            fields = ("id", "title", "content", "reading_date")
+            fields = ("id", "title", "content", "reading_date",)
 
     # 역참조 related_name='threads'를 사용하여 가져옴
     threads = ThreadDetailSerializer(many=True, read_only=True)
@@ -147,7 +147,7 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ('id', 'thread', 'content', 'created_at', 'updated_at')
+        fields = ('id', 'thread', 'content', 'created_at', 'updated_at',)
 
 
 # 생성용 serializer들 ---------------------------------------
@@ -165,7 +165,7 @@ class ThreadCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Thread
         fields = ('id', 'book', 'title', 'content', 'reading_date', 'created_at', 'updated_at',)
-        read_only_fields = ('id', 'book', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'book', 'created_at', 'updated_at',)
 
 
 # Comment 생성용: content를 입력받고, thread는 view에서 전달하여 설정하므로 읽기 전용으로 둠
@@ -180,5 +180,5 @@ class CommentCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ('id', 'thread', 'content', 'created_at', 'updated_at')
-        read_only_fields = ('id', 'thread', 'created_at', 'updated_at')
+        fields = ('id', 'thread', 'content', 'created_at', 'updated_at',)
+        read_only_fields = ('id', 'thread', 'created_at', 'updated_at',)

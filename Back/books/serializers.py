@@ -72,7 +72,7 @@ class ThreadListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Thread
-        fields = ("id", "title", "book")
+        fields = ("id", "title", "book",)
 
 
 # 쓰레드 상세용 serializer

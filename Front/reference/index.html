@@ -25,6 +25,9 @@
           <li class="nav-item">
             <button id="create-nav" class="nav-link">Create</button>
           </li>
+          <li class="nav-item">
+            <button id="favorite-nav" class="nav-link">Favorite</button>
+          </li>
         </ul>
       </div>
     </div>
@@ -41,7 +44,7 @@
     <h2>Search</h2>
     <!-- 여기에 검색창을 구현하세요 -->
     <form>
-      <div class="search-filter">
+      <div class="search-filter d-flex gap-4">
         <div class="form-check">
           <input class="form-check-input" type="radio" id="search-title" name="search-filter" value="제목">
           <label class="form-check-label" for="search-title">제목</label>
@@ -57,9 +60,9 @@
         <input type="reset" id="search-reset" class="search-reset" value="검색 초기화">
       </div>
 
-      <div class="search-input">
-        <input type="text" class="form-control" id="search-box">
-        <input type="submit" value="Search" id="search-btn">
+      <div class="search-input d-flex gap-2 pt-3">
+        <input type="text" class="form-control flex-fill" id="search-box">
+        <input type="submit" value="Search" id="search-btn" class="flex-fill">
       </div>
 
     </form>
@@ -67,7 +70,7 @@
 
     <!-- 도서 목록 -->
     <h2 class="mb-3">List</h2>
-    <div id="book-list-row" class="row g-3 mb-2">
+    <div id="book-list-row" class="row mb-2 g-0">
 
     </div>
     <nav id="paging-nav" class="d-flex justify-content-center">
@@ -112,6 +115,15 @@
       <div class="col-4">
         <ul id="create-book-errors"></ul>
       </div>
+    </div>
+  </div>
+  <!-- 즐겨찾기 탭 -->
+   <div id="favorite-container" class="container mb-3 d-none">
+     <!-- 도서 목록 -->
+     <h2 class="mb-3">Favorite</h2>
+     <p class="no-favorite-book"></p>
+      <div id="book-list-row" class="row g-3 mb-2">
+
     </div>
   </div>
 

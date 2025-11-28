@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-5">
+  {% if thread.cover_img %}
+  <div class="mb-3" style="width: 100%;">
+    <img src="{{ thread.cover_img.url }}" alt="Thread Cover Image" class="img-fluid">
+  </div>
+  {% endif %}
+
+  <div class="d-flex flex-row justify-content-between align-items-between">
+    <h1 class="mb-3">{{ thread.title }}</h1>
+    <div>
+      {% if thread.user == user %}
+        <a href="{% url 'books:thread_update' book.pk thread.pk %}" class="btn btn-secondary">수정</a>
+        <form action="{% url 'books:thread_delete' book.pk thread.pk %}" method="POST" class="d-inline ms-2">
+          {% csrf_token %}
+          <input type="submit" value="삭제" class="btn btn-danger">
+        </form>
+      {% endif %}
+    </div>
+  </div>
+  
+  <div class="mb-2">
+    <strong>도서:</strong> <a href="{% url 'books:detail' book.pk %}">{{ book.title }}</a>
+    <strong class="ms-2">작성자:</strong> <a href="{% url 'accounts:profile' thread.user.username %}">{{ thread.user.username }}</a>
+    <strong class="ms-2">독서일:</strong> {{ thread.reading_date }}
+  </div>
+  
+  <div class="mb-3">
+    <p>{{ thread.content }}</p>
+  </div>
+  
+  <div class="d-flex flex-row justify-content-start align-items-center gap-4">
+    <!-- 좋아요 기능 -->
+    <p style="margin: 0;">♥ 좋아요: <span id="likes-count">{{ thread.likes.count }}</span></p>
+    <form id="like-form" data-thread-id="{{ thread.pk }}" data-book-id="{{ book.pk }}" style="margin: 0;">
+      {% csrf_token %}
+      {% if request.user in thread.likes.all %}
+      <input type="submit" class="btn btn-success" value="좋지 않아요ㅜㅜ">
+      {% else %}
+      <input type="submit" class="btn btn-success" value="좋아요!!">
+      {% endif %}
+    </form>
+  </div>
+  <hr>
+  
+  <!-- 쓰레드 댓글 출력 섹션 -->
+  <h3>댓글</h3>
+  <div class="mb-3" id="comment-list">
+    {% for comment in thread.comments.all %}
+      <div id="comment-{{ comment.pk }}" class="d-flex flex-row align-items-baseline gap-2">
+        <p>{{ comment.content }}</p>
+        <small ><a href="{% url 'accounts:profile' comment.user.username %}"> ({{ comment.user.username }})</a></small>
+        {% if comment.user == user %}
+          <button class="delete-comment-btn " data-comment-id="{{ comment.pk }}">삭제</button>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p id="no-comments">작성된 댓글이 없습니다.</p>
+    {% endfor %}
+  </div>
+
+  <!-- 댓글 작성 폼 -->
+  <h4>댓글 작성</h4>
+  <form id="comment-form" method="POST" action="{% url 'books:create_comment' book.pk thread.pk %}">
+    {% csrf_token %}
+    {{ comment_form.content }}
+    <input type="submit" value="전송">
+  </form>
+  
+  <hr>
+  
+  <a href="{% url 'books:detail' thread.book.pk %}" class="btn btn-secondary">BACK</a>
+</div>
+
+<script>
+  // 좋아요 폼 제출 처리
+  const likeForm = document.querySelector('#like-form')
+  if (likeForm) {
+    likeForm.addEventListener('submit', function (e) {
+      e.preventDefault()
+      const threadId = this.dataset.threadId
+      const bookId = this.dataset.bookId
+      
+      // 폼에서 csrf token 읽기
+      const csrfInput = likeForm.querySelector('[name="csrfmiddlewaretoken"]')
+      const csrftoken = csrfInput ? csrfInput.value : ''
+
+      axios({
+        method: 'POST',
+        url: `/books/${bookId}/thread/${threadId}/likes/`,
+        headers: { "X-CSRFToken": csrftoken },
+      })
+      .then(function (response) {
+        console.log('like response:', response.data)
+        const data = response.data || {}
+        const likesCount = typeof data.likes_count === 'number' ? data.likes_count : null
+
+        const likeBtn = likeForm.querySelector('input[type="submit"]')
+        const isLiked = response.data && response.data.is_liked
+
+        // 좋아요 수 업데이트
+        if (likesCount !== null) {
+          const likesCountSpan = document.querySelector('#likes-count')
+          if (likesCountSpan) likesCountSpan.textContent = likesCount
+        }
+
+        if (isLiked) {
+          likeBtn.value = '좋지 않아요ㅜㅜ'
+        } else {
+          likeBtn.value = '좋아요!!'
+        }
+      })
+      .catch(function (error) {
+        console.error('like error:', error)
+        alert('대.정원에게 문의하십시오.')
+      })
+    })
+  }
+</script>
+<script>
+  // 댓글 AJAX 처리: 작성 및 삭제
+  (function () {
+    const commentForm = document.querySelector('#comment-form')
+    const commentList = document.querySelector('#comment-list')
+    const bookId = '{{ book.pk }}'
+
+    function getCsrfTokenFromForm(form) {
+      const input = form.querySelector('[name="csrfmiddlewaretoken"]')
+      return input ? input.value : ''
+    }
+
+    // Attach delete handler to an element (button)
+    function attachDeleteHandler(btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault()
+        const commentPk = this.dataset.commentId
+        const url = `/books/${bookId}/comment/${commentPk}/delete/`
+        const csrftoken = getCsrfTokenFromForm(commentForm) || ''
+        axios.post(url, {}, {
+          headers: { 'X-CSRFToken': csrftoken, 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(function (response) {
+          if (response.data && response.data.deleted) {
+            const el = document.querySelector('#comment-' + commentPk)
+            if (el) el.remove()
+            // 댓글이 하나도 남지 않으면 placeholder 추가
+            const remaining = commentList.querySelectorAll('div[id^="comment-"]').length
+            if (remaining === 0) {
+              const p = document.createElement('p')
+              p.id = 'no-comments'
+              p.textContent = '작성된 댓글이 없습니다.'
+              commentList.appendChild(p)
+            }
+          }
+        })
+        .catch(function (err) {
+          console.error('delete comment error', err)
+          alert('댓글 삭제 중 오류가 발생했습니다.')
+        })
+      })
+    }
+
+    document.querySelectorAll('.delete-comment-btn').forEach(function (btn) {
+      attachDeleteHandler(btn)
+    })
+
+    if (commentForm) {
+      commentForm.addEventListener('submit', function (e) {
+        e.preventDefault()
+        const url = this.action
+        const csrftoken = getCsrfTokenFromForm(this) || ''
+        const formData = new FormData(this)
+        axios.post(url, formData, {
+          headers: {'X-CSRFToken': csrftoken,}
+        })
+        .then(function (response) {
+          const data = response.data || {}
+          if (!data.pk) return
+          // remove '작성된 댓글이 없습니다.' placeholder if present
+          const noComments = document.querySelector('#no-comments')
+          if (noComments) noComments.remove()
+
+          // build comment element
+          const div = document.createElement('div')
+          div.id = 'comment-' + data.pk
+          div.className = 'd-flex flex-row align-items-baseline gap-2'
+          let inner = ''
+          inner += `<p>${data.content}</p>`
+          inner += ` <small><a href="/accounts/profile/${data.username}/"> (${data.username})</a></small>`
+          // current user is the commenter, add delete button
+          inner += ` <button class="delete-comment-btn" data-comment-id="${data.pk}">삭제</button>`
+          div.innerHTML = inner
+          commentList.appendChild(div)
+
+          // attach delete handler to the newly created button
+          const newBtn = div.querySelector('.delete-comment-btn')
+          if (newBtn) attachDeleteHandler(newBtn)
+
+          // clear form input if present
+          const textarea = commentForm.querySelector('textarea, input[type="text"], input[type="search"]')
+          if (textarea) textarea.value = ''
+        })
+        .catch(function (error) {
+          console.error('create comment error', error)
+          alert('댓글 등록 중 오류가 발생했습니다.')
+        })
+      })
+    }
+  })()
+</script>
+{% endblock content %}
+

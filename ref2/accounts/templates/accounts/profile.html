@@ -1,0 +1,106 @@
+{% extends 'base.html' %} {% block content %}
+<h1>{{ person.username }}님의 프로필</h1>
+<hr />
+
+{% if person.profile_img %}
+<img src="{{ person.profile_img.url }}" alt="프로필 사진" style="width: 200px; height: 200px; object-fit: cover; border-radius: 50%; margin-bottom: 3rem" />
+{% endif %}
+
+<p>아이디: {{ person.username }}</p>
+<p>이메일: {{ person.email }}</p>
+<p>이름: {{ person.last_name }}{{ person.first_name }}</p>
+<p>성별: {{ person.get_gender_display }}</p>
+<p>나이: {{ person.age }}</p>
+<p>주간 평균 독서 시간: {{ person.weekly_avg_reading_time }}시간</p>
+<p>연간 독서량: {{ person.annual_reading_amount }}권</p>
+<p>
+  관심 장르: {% for category in person.interested_genres.all %}
+  <li>{{ category.name }}</li>
+  {% empty %} 없음 {% endfor %}
+</p>
+<hr />
+{% comment %} 팔로우 기능 구현 {% endcomment %}
+<div class="d-flex justify-content-between align-items-start">
+  <div>
+    <p>
+      팔로잉:
+      <span id="followings-count">{{ person.followings.count }}</span>
+    </p>
+    <p>
+      팔로우:
+      <span id="followers-count">{{ person.followers.count }}</span>
+    </p>
+  </div>
+  {% comment %} 제출 폼 {% endcomment %} {% if request.user.pk != person.pk %}
+  <form id="follow-form" data-user-id="{{ person.pk }}">
+    {% csrf_token %} {% if request.user in person.followers.all %}
+    <input type="submit" class="btn btn-success" value="언팔로우" />
+    {% else %}
+    <input type="submit" class="btn btn-success" value="팔로우" />
+    {% endif %} {% endif %}
+  </form>
+</div>
+<hr />
+<h2>{{ person.username }}님의 쓰레드 목록</h2>
+<ul>
+  {% for thread in person.thread_set.all %}
+  <li>
+    <a href="{% url 'books:thread_detail' thread.book.pk thread.pk %}">{{ thread.title }}</a>
+    - 좋아요: {{ thread.likes.count }}
+  </li>
+  {% empty %}
+  <li>작성된 쓰레드가 없습니다.</li>
+  {% endfor %}
+</ul>
+
+{% comment %} 작성 {% endcomment %}
+<script>
+  // formTag를 눌렀을때, 새로고침 없이 처리하는 로직 구현
+  const formTag = document.querySelector("#follow-form");
+  if (formTag) {
+    formTag.addEventListener("submit", function (e) {
+      e.preventDefault();
+      // 이벤트 리스너가 붙은 요소(=form)를 가져옴
+      const userId = e.currentTarget.dataset.userId;
+      // template으로 렌더된 csrf token 값을 읽음
+      const csrfInput = formTag.querySelector('[name="csrfmiddlewaretoken"]');
+      const csrftoken = csrfInput ? csrfInput.value : "";
+
+      axios({
+        method: "POST",
+        url: `/accounts/${userId}/follow/`,
+        headers: { "X-CSRFToken": csrftoken },
+      })
+        .then(function (response) {
+          // view에서 { is_followed: true/false } 반환
+          // 아래 코드 왜 쓰는거? : 안전 검사
+          // response.data가 undefine이거나 null이면 response.data.is_followed가 에러가 나서 멈춤. 따라서,
+          // 먼저 response.data가 있는지 확인하고 그 뒤에 is_followed에 접근 -> 런타임 안정성(에러 방지)를 위함.
+          const isFollowed = response.data && response.data.is_followed;
+          // form 내부의 submit input을 찾아 텍스트 토글
+          const submitInput = formTag.querySelector('input[type="submit"]');
+          console.log(submitInput);
+          // 팔로우 상태면 언팔로우 띄우고, 아니면 팔로우 띄움
+          if (isFollowed) {
+            submitInput.value = "언팔로우ㅠㅠ"
+          } else {
+            submitInput.value = "팔로우!!"
+          }
+          
+
+          const followingsCountTag = document.querySelector("#followings-count");
+          const followersCountTag = document.querySelector("#followers-count");
+
+          followersCountTag.textContent = response.data.followers_count;
+          followingsCountTag.textContent = response.data.followings_count;
+
+          console.log("성공..?");
+        })
+        .catch((error) => {
+          console.error(error);
+          alert("뭔가가 이상하다... Garden에게 문의해보자.");
+        });
+    });
+  }
+</script>
+{% endblock content %}

@@ -1,0 +1,138 @@
+# 📘 Book Community Backend
+
+## 1. API 명세서 (API Endpoints)
+| 구분 | 기능 | Method | URL | 권한 |
+| :--- | :--- | :--- | :--- | :--- |
+| **계정** | 회원가입 | `POST` | `/dj-rest-auth/registration/` | 누구나 |
+| | 로그인 | `POST` | `/dj-rest-auth/login/` | 누구나 |
+| | 로그아웃 | `POST` | `/dj-rest-auth/logout/` | 로그인 필수 |
+| | 프로필 조회 | `GET` | `/api/v1/accounts/profile/<username>/` | 누구나 |
+| | 팔로우/언팔 | `POST` | `/api/v1/accounts/<user_pk>/follow/` | 로그인 필수 |
+| **도서** | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
+| | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
+| | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
+| **커뮤니티** | 게시글 목록 | `GET` | `/api/v1/threads/` | 누구나 |
+| | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
+| | 댓글 작성 | `POST` | `/api/v1/threads/<thread_pk>/comments/` | 로그인 필수 |
+| **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
+
+---
+
+## 2. 로그인 및 보안 (Authentication & Security)
+
+### 인증 방식 (Token Authentication)
+- **Token 기반 인증**을 사용합니다.
+- 로그인 성공 시 서버로부터 `key`를 발급받습니다.
+- 이후 **로그인이 필요한 모든 API 요청 헤더**에 토큰을 포함해야 합니다.
+
+**Request Header 예시:**
+```http
+Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
+```
+
+**보안 정책:**
+- 비밀번호는 PBKDF2 알고리즘으로 암호화되어 저장됩니다.
+- `DEBUG=False` (배포 모드) 시 HTTPS 및 설정된 도메인(`ALLOWED_HOSTS`)에서만 접근 가능합니다.
+
+---
+
+## 3. 데이터 구조 (Data Models & Response)
+
+### 유저 (User)
+```json
+{
+  "pk": 1,
+  "username": "user1",
+  "email": "user1@example.com",
+  "nickname": "책벌레",
+  "followers_count": 10,
+  "followings_count": 5
+}
+```
+
+### 도서 (Book)
+```json
+{
+  "id": 1,
+  "title": "모순",
+  "author": "양귀자",
+  "cover": "http://image.url/cover.jpg",
+  "description": "책 소개글...",
+  "isbn13": "97911...",
+  "customerReviewRank": 9,
+  "category": {
+    "id": 2,
+    "name": "소설"
+  },
+  "like_users": [2, 5, 8] // 좋아요 누른 유저 ID 리스트
+}
+```
+
+### 게시글 (Thread)
+```json
+{
+  "id": 101,
+  "user": { "username": "user1", "nickname": "책벌레" },
+  "title": "이 책 추천합니다",
+  "content": "정말 감명 깊게 읽었습니다.",
+  "created_at": "2024-05-20T10:00:00Z",
+  "comments": [
+    {
+      "id": 5,
+      "user": { "username": "user2" },
+      "content": "저도 읽어봐야겠네요!"
+    }
+  ]
+}
+```
+
+---
+
+## 4. AI 맞춤 추천 (AI Recommendation)
+
+**기능**: 사용자의 취향(장르, 분위기, 난이도 등)을 분석하여 **DB 내 도서 중** 최적의 책을 추천합니다.
+
+**Request (POST):**
+```json
+{
+    "genre": "소설",        // 필수 (DB 카테고리명 일치)
+    "mood": "힐링",         // 필수 (자유 텍스트)
+    "difficulty": "가벼운",  // 필수
+    "extra_request": "따뜻한 위로가 되는 이야기" // 선택
+}
+```
+
+**Response (200 OK):**
+- 기존 `Book` 데이터에 `recommend_reason` 필드가 추가되어 반환됩니다.
+```json
+[
+    {
+        "id": 15,
+        "title": "어린 왕자",
+        "author": "생텍쥐페리",
+        "cover": "...",
+        "recommend_reason": "순수한 동심으로 돌아가 지친 마음을 위로받을 수 있는 최고의 힐링 도서입니다."
+    },
+    ... (최대 3권)
+]
+```
+
+**특이사항:**
+- **속도**: 외부 AI 연산으로 인해 응답까지 약 3~5초 소요될 수 있습니다. (로딩 처리 권장)
+- **Fallback**: 조건에 딱 맞는 AI 추천 결과가 없을 경우, 해당 장르의 **인기 도서(베스트셀러)** 3권을 대신 추천합니다.
+
+---
+
+## 5. 기술 스택 (Tech Stack)
+
+### Backend Framework
+- **Django 5.2**: 웹 애플리케이션의 핵심 로직과 ORM을 담당합니다.
+- **Django REST Framework (DRF)**: RESTful API 구축을 위한 강력한 툴킷입니다.
+
+### Security & Auth
+- **dj-rest-auth & django-allauth**: 회원가입, 로그인, 토큰 발급 및 계정 관리를 안전하게 처리합니다.
+- **django-cors-headers**: 프론트엔드와의 안전한 리소스 공유(CORS) 설정을 관리합니다.
+
+### AI & Others
+- **OpenAI API**: GPT 모델을 활용한 자연어 처리를 담당합니다.
+- **Python-dotenv**: 환경변수(.env)를 안전하게 관리하여 비밀키 유출을 방지합니다.

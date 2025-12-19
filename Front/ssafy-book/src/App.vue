@@ -1,16 +1,15 @@
 <template>
   <div>
-    <nav>
-      <RouterLink :to="{ name: 'landing' }">Home</RouterLink> |
-      <RouterLink :to="{ name: 'bookList' }">BookList</RouterLink> |
-      <RouterLink :to="{ name: 'threads' }">Threads</RouterLink>
-    </nav>
+    <Header />
     <RouterView />
+    <Footer />
   </div>
 </template>
 
 <script setup>
-import { RouterLink, RouterView } from 'vue-router';
+import Header from '@/components/Header.vue';
+import { RouterView } from 'vue-router';
+import Footer from './components/Footer.vue';
 
 
 </script>

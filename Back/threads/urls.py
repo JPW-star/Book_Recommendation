@@ -1,0 +1,11 @@
+from django.urls import path
+from . import views
+
+app_name = 'threads'
+urlpatterns = [
+    path('', views.thread_list_create),
+    path('<int:thread_pk>/', views.thread_detail),
+    path('<int:thread_pk>/likes/', views.thread_likes),
+    path('<int:thread_pk>/comments/', views.comment_create),
+    path('comments/<int:comment_pk>/', views.comment_delete),
+]

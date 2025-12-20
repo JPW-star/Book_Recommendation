@@ -19,7 +19,8 @@
                     </div>
                     <h3 class="book-title">{{ firstBook.title }}</h3>
                     <p class="book-author">{{ firstBook.author }}</p>
-                    <p class="pub">{{ firstBook.publisher }} | {{ firstBook.pubdate }}</p>
+                    <p class="book-pub">{{ firstBook.publisher }} | {{ firstBook.pubdate }}</p>
+                    <!-- <p class="book-description">{{ firstBook.description }}</p> -->
 
                     <button class="liked-btn">좋아요</button>
                 </div>

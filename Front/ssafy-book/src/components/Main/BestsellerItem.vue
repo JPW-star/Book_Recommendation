@@ -1,13 +1,18 @@
 <template>
     <RouterLink :to="{ name: 'bookDetail', params: { id: props.book.id } }" class="book">
         <div class="book-card">
-            <div class="rating">
-                <div class="stars-bg">★★★★★</div>
-                <div class="stars-fill" :style="{ width: starRates }">★★★★★</div>
+            <div class="book-img">
+                <img :src="props.book.cover" alt="도서 이미지">
             </div>
-            <h3 class="book-title">{{ props.book.title }}</h3>
-            <p class="book-author">{{ props.book.author }}</p>
-            <button class="liked-btn">좋아요</button>
+            <div class="book-info">
+                <div class="rating">
+                    <div class="stars-bg">★★★★★</div>
+                    <div class="stars-fill" :style="{ width: starRates }">★★★★★</div>
+                </div>
+                <h3 class="book-title">{{ props.book.title }}</h3>
+                <p class="book-author">{{ props.book.author }}</p>
+                <button class="liked-btn">좋아요</button>
+            </div>
         </div>
     </RouterLink>
 

@@ -2,9 +2,9 @@
     <div>
         <h2>북 더 가든</h2>
         <div>
-            <RouterLink :to="{ name: '' }">Bestseller</RouterLink>
-            <RouterLink :to="{ name: '' }">Category</RouterLink>
-            <RouterLink :to="{ name: '' }">Thread</RouterLink>
+            <RouterLink :to="{ name: 'bestseller' }">Bestseller</RouterLink>
+            <RouterLink :to="{ name: 'category', params: { id: 0 } }">Category</RouterLink>
+            <RouterLink :to="{ name: 'thread' }">Thread</RouterLink>
             <RouterLink :to="{ name: '' }">AI 추천</RouterLink>
         </div>
 

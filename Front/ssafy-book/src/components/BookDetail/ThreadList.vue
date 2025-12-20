@@ -2,7 +2,7 @@
     <div class="thread">
         <h1>thread</h1>
         <div v-if="threads.legnth > 0">
-            <ThreadList v-for="thread in threads" :key="thread.id" :thread="thread" />
+            <ThreadItem v-for="thread in threads" :key="thread.id" :thread="thread" />
         </div>
         <div v-else>작성된 thread가 없습니다.</div>
     </div>
@@ -11,6 +11,7 @@
 <script setup>
 import { useThreadStore } from '@/stores/thread'
 import { onMounted, computed } from 'vue'
+import ThreadItem from '@/components/BookDetail/ThreadItem.vue'
 
 const threadStore = useThreadStore()
 

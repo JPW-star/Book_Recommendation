@@ -1,18 +1,23 @@
 <template>
-    <div>
-        <h3>작가 소개</h3>
-        <div>
-            <div>
-                <img src="" alt="">
-            </div>
-            <p>작가 이름</p>
-        </div>
-        <p>작가 소개</p>
+    <div class="author">
+        <h2>작가 소개</h2>
     </div>
 </template>
 
 <script setup>
+import { useThreadStore } from '@/stores/thread'
 
+import { onMounted } from 'vue'
+
+const threadStore = useThreadStore()
+
+onMounted(() => {
+    threadStore.getThreads()
+})
+
+const props = defineProps({
+    book: Object,
+})
 </script>
 
 <style scoped></style>

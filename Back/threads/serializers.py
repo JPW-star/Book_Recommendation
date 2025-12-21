@@ -20,10 +20,11 @@ class CommentSerializer(serializers.ModelSerializer):
 class ThreadListSerializer(serializers.ModelSerializer):
     user = UserSimpleSerializer(read_only=True)
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)
+    comment_count = serializers.IntegerField(source='comments.count', read_only=True)
     
     class Meta:
         model = Thread
-        fields = ('id', 'content', 'title', 'user', 'book', 'created_at', 'like_count')
+        fields = ('id', 'content', 'title', 'user', 'book', 'created_at', 'like_count', 'comment_count')
 
     def to_representation(self, instance):
         response = super().to_representation(instance)
@@ -34,6 +35,7 @@ class ThreadDetailSerializer(serializers.ModelSerializer):
     user = UserSimpleSerializer(read_only=True)
     comments = CommentSerializer(many=True, read_only=True)
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)
+    comment_count = serializers.IntegerField(source='comments.count', read_only=True)
 
     class Meta:
         model = Thread

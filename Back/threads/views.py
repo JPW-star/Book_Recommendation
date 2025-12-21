@@ -57,15 +57,23 @@ def thread_likes(request, thread_pk):
         liked = True
     return Response({'liked': liked})
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def comment_create(request, thread_pk):
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticatedOrReadOnly])
+def comment_list_create(request, thread_pk):
     thread = get_object_or_404(Thread, pk=thread_pk)
-    serializer = CommentSerializer(data=request.data)
-    if serializer.is_valid():
-        serializer.save(thread=thread, user=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
-    return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    if request.method == 'GET':
+        comments = thread.comments.all()
+        serializer = CommentSerializer(comments, many=True)
+        return Response(serializer.data)
+    
+    elif request.method == 'POST':
+        if not request.user.is_authenticated:
+            return Response({'detail': 'Authentication credentials were not provided.'}, status=status.HTTP_401_UNAUTHORIZED)
+        serializer = CommentSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(thread=thread, user=request.user)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])

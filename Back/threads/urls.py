@@ -7,6 +7,6 @@ urlpatterns = [
     path('top/', views.top_threads, name='top_threads'),
     path('<int:thread_pk>/', views.thread_detail, name='thread_detail'),
     path('<int:thread_pk>/likes/', views.thread_likes, name='thread_likes'),
-    path('<int:thread_pk>/comments/', views.comment_create, name='comment_create'),
+    path('<int:thread_pk>/comments/', views.comment_list_create, name='comment_list_create'),
     path('comments/<int:comment_pk>/', views.comment_delete, name='comment_delete'),
 ]

@@ -15,12 +15,14 @@
 | | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
 | | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
 | | 카테고리 목록 | `GET` | `/api/v1/books/categories/` | 누구나 |
+| | **인기 도서 상위 5** | `GET` | `/api/v1/books/top/` | 누구나 |
 | **커뮤니티** | 게시글 목록 | `GET` | `/api/v1/threads/` | 누구나 |
 | | 게시글 상세 | `GET` | `/api/v1/threads/<thread_pk>/` | 누구나 |
 | | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
 | | 게시글 좋아요 | `POST` | `/api/v1/threads/<thread_pk>/likes/` | 로그인 필수 |
 | | 댓글 작성 | `POST` | `/api/v1/threads/<thread_pk>/comments/` | 로그인 필수 |
 | | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
+| | **인기 게시글 상위 5** | `GET` | `/api/v1/threads/top/` | 누구나 |
 | **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
 
 ---

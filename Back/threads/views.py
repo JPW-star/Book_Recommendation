@@ -1,8 +1,9 @@
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
+from django.db.models import Count
 from .models import Thread, Comment
 from .serializers import ThreadListSerializer, ThreadDetailSerializer, CommentSerializer
 
@@ -74,3 +75,10 @@ def comment_delete(request, comment_pk):
          return Response({'detail': 'No permission'}, status=status.HTTP_403_FORBIDDEN)
     comment.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def top_threads(request):
+    threads = Thread.objects.annotate(like_count=Count('like_users')).order_by('-like_count', '-created_at')[:5]
+    serializer = ThreadListSerializer(threads, many=True)
+    return Response(serializer.data)

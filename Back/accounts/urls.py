@@ -3,6 +3,7 @@ from . import views
 
 app_name = 'accounts'
 urlpatterns = [
-    path('<int:user_pk>/follow/', views.follow_toggle),
-    path('update/', views.account_management), # PUT for update, DELETE for delete
+    path('profile/<str:username>/', views.profile, name='profile'),
+    path('<int:user_pk>/follow/', views.follow_toggle, name='follow_toggle'),
+    path('update/', views.account_management, name='account_management'),
 ]

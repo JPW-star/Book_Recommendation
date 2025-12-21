@@ -38,3 +38,9 @@ def account_management(request):
     elif request.method == 'DELETE':
         user.delete()
         return Response({'message': 'Account deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+
+@api_view(['GET'])
+def profile(request, username):
+    person = get_object_or_404(User, username=username)
+    serializer = UserSerializer(person)
+    return Response(serializer.data)

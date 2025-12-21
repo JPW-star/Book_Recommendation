@@ -1,14 +1,9 @@
 <template>
     <div>
-        <hr>
         <MainVisual />
-        <hr>
         <Bestseller />
-        <hr>
         <Categories />
-        <hr>
         <ThreadList />
-        <hr>
     </div>
 </template>
 

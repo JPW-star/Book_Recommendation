@@ -1,3 +1,4 @@
+import AiView from "@/views/AiView.vue";
 import SigninView from "@/views/Auth/SigninView.vue";
 import SignupView from "@/views/Auth/SignupView.vue";
 import BestsellersView from "@/views/BestsellersView.vue";
@@ -5,6 +6,7 @@ import BookDetailView from "@/views/BookDetailView.vue";
 import CategoryView from "@/views/CategoryView.vue";
 import MainView from "@/views/MainView.vue";
 import ProfileView from "@/views/ProfileView.vue";
+import SearchResultView from "@/views/SearchResultView.vue";
 import ThreadCreateView from "@/views/Thread/ThreadCreateView.vue";
 import ThreadDetailView from "@/views/Thread/ThreadDetailView.vue";
 import ThreadMainView from "@/views/Thread/ThreadMainView.vue";
@@ -62,6 +64,16 @@ const router = createRouter({
       path: "/profile",
       name: "profile",
       component: ProfileView,
+    },
+    {
+      path: "/ai",
+      name: "ai",
+      component: AiView,
+    },
+    {
+      path: "/search",
+      name: "search",
+      component: SearchResultView,
     },
   ],
 });

@@ -1,23 +1,53 @@
 <template>
     <div>
-        <div>
-            <h1>북 더 가든</h1>
-            <p>설명...</p>
+        <div class="left">
+            <Description />
         </div>
-        <div>
+
+        <div class="right">
             <h2>회원가입</h2>
-            <form>
-                <p>db보고 필요한 정보 input 태그 만들겠음.</p>
-                <input type="text" placeholder="Username">
-                <input type="password" placeholder="Password">
-                <input type="submit" value="Login">
+            <form @submit.prevent=signUp>
+                <label for="username">아이디: </label>
+                <input type="text" id="username" v-model.trim="username" required><br>
+
+                <label for="password1">비밀번호: </label>
+                <input type="password" id="password1" v-model.trim="password1" required><br>
+
+                <label for="password2">비밀번호 확인: </label>
+                <input type="password" id="password2" v-model.trim="password2" required><br>
+
+                <label for="email">이메일: </label>
+                <input type="email" id="email" v-model.trim="email"><br>
+
+                <input type="submit" value="회원가입">
             </form>
         </div>
     </div>
 </template>
 
 <script setup>
+import { useAccountStore } from '@/stores/accounts';
+import Description from '@/components/Auth/Description.vue';
+import { ref } from 'vue';
 
+const accountStore = useAccountStore()
+
+const username = ref('')
+const password1 = ref('')
+const password2 = ref('')
+const email = ref('')
+
+
+const signUp = function () {
+    const payload = {
+        username: username.value,
+        password1: password1.value,
+        password2: password2.value,
+        email: email.value,
+    }
+
+    accountStore.signUp(payload)
+}
 </script>
 
 <style scoped></style>

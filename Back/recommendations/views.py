@@ -30,7 +30,7 @@ def recommend_books(request):
         return Response({"error": "API Key가 설정되지 않았습니다."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
     # 1. DB에서 해당 장르의 도서 리스트 추출 (Context 후보군)
-    candidate_books = list(Book.objects.filter(category__name=genre).order_by('-customerReviewRank')[:100])
+    candidate_books = list(Book.objects.filter(category__name=genre).order_by('-customerReviewRank'))
     candidate_titles = [book.title for book in candidate_books]
     
     if not candidate_titles:

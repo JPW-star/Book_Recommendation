@@ -8,13 +8,19 @@
 | | 로그아웃 | `POST` | `/dj-rest-auth/logout/` | 로그인 필수 |
 | | 프로필 조회 | `GET` | `/api/v1/accounts/profile/<username>/` | 누구나 |
 | | 팔로우/언팔 | `POST` | `/api/v1/accounts/<user_pk>/follow/` | 로그인 필수 |
+| | 회원정보 수정/탈퇴 | `PUT/DELETE` | `/api/v1/accounts/update/` | 로그인 필수 |
+| | 현재 유저 정보 | `GET` | `/dj-rest-auth/user/` | 로그인 필수 |
+| | 비밀번호 변경 | `POST` | `/dj-rest-auth/password/change/` | 로그인 필수 |
 | | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
 | | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
 | | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
 | | 카테고리 목록 | `GET` | `/api/v1/books/categories/` | 누구나 |
 | **커뮤니티** | 게시글 목록 | `GET` | `/api/v1/threads/` | 누구나 |
+| | 게시글 상세 | `GET` | `/api/v1/threads/<thread_pk>/` | 누구나 |
 | | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
+| | 게시글 좋아요 | `POST` | `/api/v1/threads/<thread_pk>/likes/` | 로그인 필수 |
 | | 댓글 작성 | `POST` | `/api/v1/threads/<thread_pk>/comments/` | 로그인 필수 |
+| | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
 | **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
 
 ---
@@ -42,12 +48,15 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ### 유저 (User)
 ```json
 {
-  "pk": 1,
+  "id": 1,
   "username": "user1",
   "email": "user1@example.com",
-  "nickname": "책벌레",
   "followers_count": 10,
-  "followings_count": 5
+  "followings_count": 5,
+  "threads": [1, 5],        // 작성한 게시글 ID 리스트
+  "comments": [10, 12],      // 작성한 댓글 ID 리스트
+  "liked_books": [2, 4],     // 좋아요 누른 도서 ID 리스트
+  "liked_threads": [101]     // 좋아요 누른 게시글 ID 리스트
 }
 ```
  
@@ -55,7 +64,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ```json
  {
   "id": 1,
-  "name": "소설"
+  "name": "소설",
+  "books": [1, 2, 3] // 해당 카테고리의 도서 ID 리스트
 }
 ```
 
@@ -73,7 +83,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
     "id": 2,
     "name": "소설"
   },
-  "like_users": [2, 5, 8] // 좋아요 누른 유저 ID 리스트
+  "like_users": [2, 5, 8], // 좋아요 누른 유저 ID 리스트
+  "threads": [101, 105]    // 관련 게시글 ID 리스트
 }
 ```
 
@@ -81,7 +92,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ```json
 {
   "id": 101,
-  "user": { "username": "user1", "nickname": "책벌레" },
+  "user": { "username": "user1" },
   "title": "이 책 추천합니다",
   "content": "정말 감명 깊게 읽었습니다.",
   "created_at": "2024-05-20T10:00:00Z",
@@ -91,7 +102,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
       "user": { "username": "user2" },
       "content": "저도 읽어봐야겠네요!"
     }
-  ]
+  ],
+  "like_users": [1, 3] // 좋아요 누른 유저 ID 리스트
 }
 ```
 

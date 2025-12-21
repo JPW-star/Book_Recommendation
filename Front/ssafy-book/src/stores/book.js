@@ -5,6 +5,7 @@ import axios from "axios";
 export const useBookStore = defineStore("book", () => {
   const books = ref([]);
   const topBooks = ref([]);
+  const categories = ref([]);
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
 
   const getBooks = function () {
@@ -28,5 +29,24 @@ export const useBookStore = defineStore("book", () => {
       })
       .catch((err) => console.log(err.response.data));
   };
-  return { books, topBooks, BASE_URL, getBooks, getTopBooks };
+
+  const getCategories = function () {
+    axios({
+      method: "get",
+      url: `${BASE_URL}/categories/`,
+    })
+      .then((res) => {
+        categories.value = res.data;
+      })
+      .catch((err) => console.log(err.response.data));
+  };
+  return {
+    books,
+    topBooks,
+    categories,
+    BASE_URL,
+    getBooks,
+    getTopBooks,
+    getCategories,
+  };
 });

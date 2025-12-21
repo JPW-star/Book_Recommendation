@@ -1,21 +1,42 @@
 <template>
-    <div>
-        <div>
-            <ul>
-                <li>카테고리1</li>
-                <li>카테고리2</li>
-                <li>카테고리3</li>
-                <li>카테고리4</li>
-            </ul>
-        </div>
+    <div class="category">
+        <aside class="sidebar">
+            <CategoryList />
+        </aside>
 
-        <CategoryList />
-
+        <main class="books">
+            <BookList :books="filteredBooks" />
+        </main>
     </div>
 </template>
 
 <script setup>
-import CategoryList from '@/components/CategoryList.vue';
+import BookList from '@/components/Category/BookList.vue';
+import CategoryList from '@/components/Category/CategoryList.vue';
+import { useBookStore } from '@/stores/book';
+import { onMounted, computed } from 'vue';
+import { useRoute } from 'vue-router';
+
+const route = useRoute()
+const bookStore = useBookStore()
+
+onMounted(() => {
+    bookStore.getBooks()
+})
+
+
+const filteredBooks = computed(() => {
+    const targetCategory = Number(route.query.category)
+
+    if (!targetCategory) {
+        return bookStore.books
+    }
+
+    return bookStore.books.filter((book) => {
+        return book.category === targetCategory
+    })
+})
+
 
 
 </script>

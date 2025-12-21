@@ -7,7 +7,7 @@ class Thread(models.Model):
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    like_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='liked_threads')
+    like_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='liked_threads', blank=True)
 
     def __str__(self):
         return self.title

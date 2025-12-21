@@ -23,7 +23,7 @@ class ThreadListSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Thread
-        fields = ('id', 'title', 'user', 'book', 'created_at', 'like_count')
+        fields = ('id', 'content', 'title', 'user', 'book', 'created_at', 'like_count')
 
     def to_representation(self, instance):
         response = super().to_representation(instance)

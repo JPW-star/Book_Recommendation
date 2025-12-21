@@ -19,7 +19,7 @@ class Book(models.Model):
     subTitle = models.CharField(max_length=200, blank=True)
     
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='books')
-    like_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='liked_books')
+    like_users = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='liked_books', blank=True)
 
     def __str__(self):
         return self.title

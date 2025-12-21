@@ -15,7 +15,7 @@ class BookListSerializer(serializers.ModelSerializer):
 class BookSimpleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
-        fields = ('id', 'title', 'author', 'cover')
+        fields = ('id', 'title', 'author', 'cover', 'category')
 
 class BookDetailSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)

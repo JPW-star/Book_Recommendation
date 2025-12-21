@@ -1,14 +1,13 @@
 <template>
     <div>
-        <div>
-            <h1>북 더 가든</h1>
-            <p>설명...</p>
+        <div class="left">
+            <Description />
         </div>
-        <div>
+        <div class="right">
             <h2>로그인</h2>
-            <form>
-                <input type="text" placeholder="Username">
-                <input type="password" placeholder="Password">
+            <form @submit.prevent=signIn>
+                <input type="text" placeholder="Username" v-model="username">
+                <input type="password" placeholder="Password" v-model="password">
                 <input type="submit" value="Login">
             </form>
         </div>
@@ -16,7 +15,21 @@
 </template>
 
 <script setup>
+import Description from '@/components/Auth/Description.vue';
+import { ref } from 'vue';
+import { useAccountStore } from '@/stores/accounts';
 
+const accountStore = useAccountStore()
+const username = ref('')
+const password = ref('')
+
+const signIn = function () {
+    const payload = {
+        username: username.value,
+        password: password.value,
+    }
+    accountStore.signIn(payload)
+}
 </script>
 
 <style scoped></style>

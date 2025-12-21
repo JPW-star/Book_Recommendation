@@ -22,7 +22,7 @@ export const useBookStore = defineStore("book", () => {
   const getTopBooks = function () {
     axios({
       method: "get",
-      url: `${BASE_URL}/`,
+      url: `${BASE_URL}/top/`,
     })
       .then((res) => {
         topBooks.value = res.data;

@@ -94,15 +94,30 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ```json
 {
   "id": 101,
-  "user": { "username": "user1" },
+  "user": { 
+    "id": 1,
+    "username": "user1" 
+  },
+  "book": {
+    "id": 12,
+    "title": "작별하지 않는다",
+    "author": "한강",
+    "cover": "http://image.url/cover.jpg"
+  },
   "title": "이 책 추천합니다",
   "content": "정말 감명 깊게 읽었습니다.",
   "created_at": "2024-05-20T10:00:00Z",
+  "updated_at": "2024-05-20T10:00:00Z",
+  "like_count": 5,
   "comments": [
     {
       "id": 5,
-      "user": { "username": "user2" },
-      "content": "저도 읽어봐야겠네요!"
+      "user": { 
+        "id": 2,
+        "username": "user2" 
+      },
+      "content": "저도 읽어봐야겠네요!",
+      "created_at": "2024-05-20T11:00:00Z"
     }
   ],
   "like_users": [1, 3] // 좋아요 누른 유저 ID 리스트

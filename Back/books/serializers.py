@@ -12,6 +12,11 @@ class BookListSerializer(serializers.ModelSerializer):
         model = Book
         fields = '__all__'
 
+class BookSimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Book
+        fields = ('id', 'title', 'author', 'cover')
+
 class BookDetailSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     threads = serializers.PrimaryKeyRelatedField(many=True, read_only=True)

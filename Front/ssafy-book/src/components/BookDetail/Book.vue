@@ -12,10 +12,10 @@
             <p><span>ISBN:</span>{{ props.book.isbn13 }}</p>
             <div>
                 <span class="category">{{ props.book.category.name ? props.book.category.name : props.book.category
-                }}</span>
+                    }}</span>
                 <span class="star-ranking">{{ props.book.customerReviewRank }} / 10</span>
             </div>
-            <button>thread 작성</button>
+            <RouterLink :to="{ name: 'threadCreate', params: { bookId: props.book.id } }">thread 작성</RouterLink>
         </div>
     </div>
 </template>

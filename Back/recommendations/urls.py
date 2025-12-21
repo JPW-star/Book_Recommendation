@@ -3,5 +3,5 @@ from . import views
 
 app_name = 'recommendations'
 urlpatterns = [
-    path('', views.recommend_books),
+    path('', views.recommend_books, name='recommend_books'),
 ]

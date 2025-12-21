@@ -13,10 +13,16 @@ from django.db.models import Q
 @permission_classes([IsAuthenticated])
 def recommend_books(request):
     # 유저 선택 데이터 추출
-    genre = request.data.get('genre', '소설')
-    mood = request.data.get('mood', '힐링')
-    difficulty = request.data.get('difficulty', '보통')
+    genre = request.data.get('genre')
+    mood = request.data.get('mood')
+    difficulty = request.data.get('difficulty')
     extra_request = request.data.get('extra_request', '')
+    
+    if not all([genre, mood, difficulty]):
+        return Response(
+            {"error": "필수 입력 항목(genre, mood, difficulty)이 누락되었습니다."}, 
+            status=status.HTTP_400_BAD_REQUEST
+        )
     
     # API 키 확인 (환경변수에서 직접 읽기)
     api_key = os.getenv("OPENAI_API_KEY", "").strip()

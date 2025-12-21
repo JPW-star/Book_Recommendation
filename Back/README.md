@@ -20,7 +20,7 @@
 | | 게시글 상세 | `GET` | `/api/v1/threads/<thread_pk>/` | 누구나 |
 | | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
 | | 게시글 좋아요 | `POST` | `/api/v1/threads/<thread_pk>/likes/` | 로그인 필수 |
-| | 댓글 작성 | `POST` | `/api/v1/threads/<thread_pk>/comments/` | 로그인 필수 |
+| | 댓글 조회/작성 | `GET/POST` | `/api/v1/threads/<thread_pk>/comments/` | 조회:누구나, 작성:로그인 필수 |
 | | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
 | | **인기 게시글 상위 5** | `GET` | `/api/v1/threads/top/` | 누구나 |
 | **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
@@ -109,6 +109,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "created_at": "2024-05-20T10:00:00Z",
   "updated_at": "2024-05-20T10:00:00Z",
   "like_count": 5,
+  "comment_count": 1,
   "comments": [
     {
       "id": 5,
@@ -124,9 +125,31 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
-**💡 프론트엔드 참고:**
-- **읽기 (GET):** 게시글 정보에 **작성자**와 **id, title, author, cover**가 포함되어 내려옵니다.
-- **쓰기 (POST):** 글 작성 시 `book`은 **ID(숫자)**만 보내면 됩니다. (예: `"book": 12`)
+### 댓글 (Comment)
+```json
+{
+  "id": 5,
+  "user": { 
+    "id": 2,
+    "username": "user2" 
+  },
+  "content": "저도 읽어봐야겠네요!",
+  "created_at": "2024-05-20T11:00:00Z",
+  "updated_at": "2024-05-20T11:00:00Z",
+  "thread": 101
+}
+```
+
+**💡 프론트엔드 참고 사항:**
+
+#### [게시글(Thread) 관련]
+- **데이터 포함:** 게시글 조회(GET) 시 작성자(`user`) 정보와 함께, 연결된 도서의 핵심 정보(`id, title, author, cover`)가 포함되어 내려옵니다.
+- **댓글 수:** 목록 및 상세 조회 시 제공되는 `comment_count` 필드를 활용해 댓글 수를 간편하게 표시할 수 있습니다.
+- **작성(POST):** 게시글 생성 시 `book` 필드에는 도서의 **ID(숫자)**값만 담아서 요청합니다.
+
+#### [댓글(Comment) 관련]
+- **작성 권한:** 로그인 필수(Token 인증)이며, 성공 시 작성된 댓글 데이터가 반환됩니다.
+- **삭제 권한:** 댓글 삭제는 **작성자 본인**만 가능합니다.
 
 ---
 

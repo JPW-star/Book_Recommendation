@@ -28,7 +28,7 @@ const router = createRouter({
       component: BookDetailView,
     },
     {
-      path: "/category/:id",
+      path: "/category",
       name: "category",
       component: CategoryView,
     },

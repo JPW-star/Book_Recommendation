@@ -8,9 +8,10 @@
 | | 로그아웃 | `POST` | `/dj-rest-auth/logout/` | 로그인 필수 |
 | | 프로필 조회 | `GET` | `/api/v1/accounts/profile/<username>/` | 누구나 |
 | | 팔로우/언팔 | `POST` | `/api/v1/accounts/<user_pk>/follow/` | 로그인 필수 |
-| **도서** | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
+| | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
 | | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
 | | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
+| | 카테고리 목록 | `GET` | `/api/v1/books/categories/` | 누구나 |
 | **커뮤니티** | 게시글 목록 | `GET` | `/api/v1/threads/` | 누구나 |
 | | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
 | | 댓글 작성 | `POST` | `/api/v1/threads/<thread_pk>/comments/` | 로그인 필수 |
@@ -47,6 +48,14 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "nickname": "책벌레",
   "followers_count": 10,
   "followings_count": 5
+}
+```
+ 
+### 카테고리 (Category)
+```json
+ {
+  "id": 1,
+  "name": "소설"
 }
 ```
 

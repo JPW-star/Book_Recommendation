@@ -124,6 +124,10 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
+**💡 프론트엔드 참고:**
+- **읽기 (GET):** 게시글 정보에 **작성자**와 **id, title, author, cover**가 포함되어 내려옵니다.
+- **쓰기 (POST):** 글 작성 시 `book`은 **ID(숫자)**만 보내면 됩니다. (예: `"book": 12`)
+
 ---
 
 ## 4. AI 맞춤 추천 (AI Recommendation)

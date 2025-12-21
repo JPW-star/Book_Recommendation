@@ -1,11 +1,13 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 import axios from "axios";
+import { useRouter } from "vue-router";
 
 export const useThreadStore = defineStore("thread", () => {
   const threads = ref([]);
   const topThreads = ref([]);
   const BASE_URL = "http://127.0.0.1:8000/api/v1/threads";
+  const router = useRouter();
 
   const getThreads = function () {
     axios({
@@ -21,12 +23,59 @@ export const useThreadStore = defineStore("thread", () => {
   const getTopThreads = function () {
     axios({
       method: "get",
-      url: `${BASE_URL}/`,
+      url: `${BASE_URL}/top/`,
     })
       .then((res) => {
         topThreads.value = res.data;
       })
       .catch((err) => console.log(err.response.data));
   };
-  return { threads, topThreads, BASE_URL, getThreads, getTopThreads };
+
+  const createThread = function (payload) {
+    const { title, content, bookId, readDate } = payload;
+
+    axios({
+      method: "post",
+      url: `${BASE_URL}/`,
+      data: {
+        title: title,
+        content: content,
+        book_id: bookId,
+      },
+      // headers: {
+      //   Authorization: `Token ${accountStore.token}`,
+      // },
+    })
+      .then((res) => {
+        router.push({ name: "thread" });
+      })
+      .catch((err) => console.log(err.response.data));
+  };
+
+  const createComment = function (payload) {
+    const { content, threadId, bookId } = payload;
+
+    axios({
+      method: "post",
+      url: `${BASE_URL}/${threadId}/comments/`,
+      data: {
+        content: content,
+      },
+    }).then((res) => {
+      console.log('댓글 등록')
+      router.push({
+        name: "threadDetail",
+        params: { bookId: bookId, threadId: threadId },
+      });
+    });
+  };
+  return {
+    threads,
+    topThreads,
+    BASE_URL,
+    getThreads,
+    getTopThreads,
+    createThread,
+    createComment,
+  };
 });

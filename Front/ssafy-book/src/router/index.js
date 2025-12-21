@@ -5,6 +5,7 @@ import BookDetailView from "@/views/BookDetailView.vue";
 import CategoryView from "@/views/CategoryView.vue";
 import MainView from "@/views/MainView.vue";
 import ProfileView from "@/views/ProfileView.vue";
+import ThreadCreateView from "@/views/Thread/ThreadCreateView.vue";
 import ThreadDetailView from "@/views/Thread/ThreadDetailView.vue";
 import ThreadMainView from "@/views/Thread/ThreadMainView.vue";
 import { createRouter, createWebHistory } from "vue-router";
@@ -48,7 +49,12 @@ const router = createRouter({
       component: ThreadMainView,
     },
     {
-      path: "/thread/:id",
+      path: "/thread/:bookId/create",
+      name: "threadCreate",
+      component: ThreadCreateView,
+    },
+    {
+      path: "/:bookId/thread/:threadId",
       name: "threadDetail",
       component: ThreadDetailView,
     },

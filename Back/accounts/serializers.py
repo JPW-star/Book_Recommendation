@@ -16,9 +16,12 @@ class CustomRegisterSerializer(RegisterSerializer):
         return user
 
 class UserSerializer(serializers.ModelSerializer):
+    followers_count = serializers.IntegerField(source='followers.count', read_only=True)
+    followings_count = serializers.IntegerField(source='followings.count', read_only=True)
+
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'followings')
+        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'threads', 'comments', 'liked_books', 'liked_threads')
         extra_kwargs = {
             'password': {'write_only': True},
             'username': {'required': False},

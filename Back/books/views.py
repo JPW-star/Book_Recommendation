@@ -3,8 +3,8 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
-from .models import Book
-from .serializers import BookListSerializer, BookDetailSerializer
+from .models import Book, Category
+from .serializers import BookListSerializer, BookDetailSerializer, CategorySerializer
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -35,3 +35,10 @@ def book_likes(request, book_pk):
         book.like_users.add(request.user)
         liked = True
     return Response({'liked': liked})
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def category_list(request):
+    categories = Category.objects.all()
+    serializer = CategorySerializer(categories, many=True)
+    return Response(serializer.data)

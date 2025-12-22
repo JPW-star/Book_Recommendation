@@ -19,13 +19,16 @@
 <script setup>
 import ThreadList from '@/components/Thread/ThreadList.vue';
 import { useThreadStore } from '@/stores/thread';
+import { useUserStore } from '@/stores/user';
 import { onMounted, computed, ref } from 'vue';
 
 const threadStore = useThreadStore()
+const userStore = useUserStore()
 const currentType = ref('all')
 
 onMounted(() => {
     threadStore.getThreads()
+    userStore.getUser()
 })
 
 const showThreads = function (type) {
@@ -38,6 +41,36 @@ const filteredThreads = computed(() => {
     }
 
     if (currentType.value === 'followers') {
+        return threadStore.threads.filter((thread) => {
+            const userId = thread.user.id
+            const username = thread.user.username
+            return
+        })
+
+        const me = userStore.user
+        if (!me) return []
+
+        // followings may be an array of user ids or array of user objects/usernames
+        const followings = me.followings || []
+
+        // normalize to set of ids and usernames for flexible matching
+        const followingIds = new Set()
+        const followingUsernames = new Set()
+
+        followings.forEach((f) => {
+            if (typeof f === 'number') followingIds.add(f)
+            else if (typeof f === 'string') followingUsernames.add(f)
+            else if (f && typeof f === 'object') {
+                if (f.id) followingIds.add(f.id)
+                if (f.username) followingUsernames.add(f.username)
+            }
+        })
+
+        return threadStore.threads.filter((t) => {
+            const uid = t.user?.id
+            const uname = t.user?.username
+            return (uid && followingIds.has(uid)) || (uname && followingUsernames.has(uname))
+        })
     }
 })
 

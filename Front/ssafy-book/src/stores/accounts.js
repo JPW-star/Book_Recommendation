@@ -63,6 +63,7 @@ export const useAccountStore = defineStore(
         url: `${BASE_URL}/dj-rest-auth/logout/`,
       }).then((res) => {
         token.value = null;
+        userStore.user = null
         router.push({ name: "main" });
       });
     };

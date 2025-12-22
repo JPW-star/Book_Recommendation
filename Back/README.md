@@ -63,7 +63,10 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
         "title": "해리포터",
         "cover": "...",
         "author": "J.K. Rowling",
-        "category": 1
+        "category": {
+            "id": 1,
+            "name": "소설"
+        }
     },
     ...
   ],

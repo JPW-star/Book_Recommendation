@@ -21,7 +21,13 @@ class BookListSerializer(serializers.ModelSerializer):
             return obj.like_users.filter(pk=user.pk).exists()
         return False
 
+class CategorySimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ('id', 'name')
+
 class BookSimpleSerializer(serializers.ModelSerializer):
+    category = CategorySimpleSerializer(read_only=True)
     class Meta:
         model = Book
         fields = ('id', 'title', 'author', 'cover', 'category')

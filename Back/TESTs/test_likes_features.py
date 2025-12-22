@@ -159,3 +159,26 @@ class LikeFeatureTests(APITestCase):
         self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
         self.assertIn('like_count', detail_response.data)
         self.assertEqual(detail_response.data['like_count'], 1)
+
+    def test_category_simple_serializer_structure(self):
+        """
+        [Data Structure] 'category' field in BookSimpleSerializer (used in liked_books)
+        should contain {'id', 'name'} instead of just ID.
+        """
+        self.book1.like_users.add(self.user)
+        self.client.force_authenticate(user=self.user)
+        
+        response = self.client.get(self.profile_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        
+        liked_books = response.data.get('liked_books')
+        self.assertTrue(len(liked_books) > 0)
+        
+        target_book = liked_books[0]
+        self.assertIn('category', target_book)
+        
+        category_data = target_book['category']
+        self.assertIsInstance(category_data, dict, "Category should be an object, not an ID")
+        self.assertIn('id', category_data)
+        self.assertIn('name', category_data)
+        self.assertEqual(category_data['name'], 'Novel')

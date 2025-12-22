@@ -1,17 +1,27 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 import axios from "axios";
+import { useAccountStore } from "@/stores/accounts";
 
 export const useBookStore = defineStore("book", () => {
   const books = ref([]);
   const topBooks = ref([]);
   const categories = ref([]);
+  const accountStore = useAccountStore()
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
 
   const getBooks = function () {
+
+    const headers = {}
+
+    if (accountStore.token) {
+      headers.Authorization = `Token ${accountStore.token}`
+    }
+
     axios({
       method: "get",
       url: `${BASE_URL}/`,
+      headers
     })
       .then((res) => {
         books.value = res.data;

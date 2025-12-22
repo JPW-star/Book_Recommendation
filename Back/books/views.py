@@ -46,6 +46,6 @@ def category_list(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def top_books(request):
-    books = Book.objects.all().order_by('-customerReviewRank')[:5]
+    books = Book.objects.all().order_by('-customerReviewRank')[:10]
     serializer = BookListSerializer(books, many=True)
     return Response(serializer.data)

@@ -55,6 +55,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "email": "user1@example.com",
   "followers_count": 10,
   "followings_count": 5,
+  "is_following": true,      // 현재 로그인한 유저의 팔로우 여부 (true/false)
   "threads": [1, 5],        // 작성한 게시글 ID 리스트
   "comments": [10, 12],      // 작성한 댓글 ID 리스트
   "liked_books": [           // 좋아요 누른 도서 상세 정보 리스트 (변경됨)
@@ -136,7 +137,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
     }
   ],
   "like_users": [1, 3], // 좋아요 누른 유저 ID 리스트
-  "is_liked": true      // (NEW) 현재 로그인한 유저의 좋아요 여부
+  "is_liked": true      // 현재 로그인한 유저의 좋아요 여부
 }
 ```
 
@@ -166,25 +167,29 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 - **작성 권한:** 로그인 필수(Token 인증)이며, 성공 시 작성된 댓글 데이터가 반환됩니다.
 - **삭제 권한:** 댓글 삭제는 **작성자 본인**만 가능합니다.
 
-#### [좋아요(Likes) 관련 - NEW 🌟]
+#### [좋아요(Likes) 관련]
 - **적용 대상:** 도서(Books) 및 게시글(Threads) 모두 동일하게 적용됩니다.
 - **목록 조회 시:** 목록/상세 조회 시 각 객체에 `is_liked: true/false` 필드가 자동으로 추가됩니다. 이를 통해 별도 로직 없이 하트 UI를 그릴 수 있습니다. (비로그인 시 무조건 `false`)
 - **버튼 클릭 시:** 좋아요 토글(`POST`) 요청의 응답으로 `liked` (boolean) 상태뿐만 아니라 갱신된 `count` (integer) 값도 함께 반환됩니다. 이를 사용하여 UI의 숫자를 즉시 업데이트하세요.
 - **마이페이지:** 프로필 조회 시 `liked_books` 필드에 도서의 상세 정보(제목, 표지, 카테고리명 등)가 포함되어 내려오므로, 추가 요청 없이 '내가 찜한 도서' 목록을 구현할 수 있습니다.
 
+#### [계정/프로필 관련 - NEW]
+- **팔로우 여부:** 프로필 조회(`GET`) 시 `is_following` (boolean) 필드가 포함됩니다. 이를 통해 현재 로그인한 유저가 해당 프로필 유저를 이미 팔로우했는지 확인하여 버튼(팔로우/언팔로우) UI를 즉시 설정할 수 있습니다.
+
 ---
 
-## 4. AI 맞춤 추천 (AI Recommendation)
+## 4. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
 
 **기능**: 사용자의 취향(장르, 분위기, 난이도 등)을 분석하여 **DB 내 도서 중** 최적의 책을 추천합니다.
+**Vector Search(RAG) + LLM(Generator)** 하이브리드 방식을 적용하여 환각(Hallucination) 없이 DB에 실제로 존재하는 도서만 정확하게 추천합니다.
 
 **Request (POST):**
 ```json
 {
-    "genre": "소설",        // 필수 (DB 카테고리명 일치)
-    "mood": "힐링",         // 필수 (자유 텍스트)
-    "difficulty": "가벼운",  // 필수
-    "extra_request": "따뜻한 위로가 되는 이야기" // 선택
+    "genre": "소설",         // 필수 (자유 텍스트 가능, DB 장르와 유사도 매칭)
+    "mood": "힐링",          // 필수 (분위기, 감정 등)
+    "difficulty": "가벼운",   // 필수 (난이도)
+    "extra_request": "따뜻한 위로가 되는 이야기" // 선택 (추가 제약사항)
 }
 ```
 
@@ -204,8 +209,9 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ```
 
 **특이사항:**
-- **속도**: 외부 AI 연산으로 인해 응답까지 약 3~5초 소요될 수 있습니다. (로딩 처리 권장)
-- **Fallback**: 조건에 딱 맞는 AI 추천 결과가 없을 경우, 해당 장르의 **인기 도서(베스트셀러)** 3권을 대신 추천합니다.
+- **속도**: 벡터 검색 및 LLM 추론으로 인해 응답까지 약 3~5초 소요될 수 있습니다. (로딩 처리 권장)
+- **정확도**: 도서의 **줄거리(Description)** 를 AI가 직접 읽고 추천 사유를 작성하므로 매우 구체적입니다.
+- **Fallback**: 조건에 딱 맞는 AI 추천 결과가 없을 경우, 검색 유사도가 가장 높은 상위 3권을 '기본 추천'으로 반환하여 빈 화면을 방지합니다.
 
 ---
 
@@ -219,6 +225,27 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 - **dj-rest-auth & django-allauth**: 회원가입, 로그인, 토큰 발급 및 계정 관리를 안전하게 처리합니다.
 - **django-cors-headers**: 프론트엔드와의 안전한 리소스 공유(CORS) 설정을 관리합니다.
 
-### AI & Others
-- **OpenAI API**: GPT 모델을 활용한 자연어 처리를 담당합니다.
-- **Python-dotenv**: 환경변수(.env)를 안전하게 관리하여 비밀키 유출을 방지합니다.
+### AI & Vector Engine
+- **OpenAI API (GPT-4o-mini)**: 자연어 이해 및 추천 사유 생성(Generation)을 담당합니다.
+- **ChromaDB**: 도서 텍스트 임베딩을 저장하고 검색하는 **벡터 데이터베이스** 역할을 수행합니다.
+- **text-embedding-3-small**: 텍스트를 고차원 벡터로 변환하는 임베딩 모델입니다.
+
+---
+
+## 6. 개발 환경 설정 (Setup & Commands)
+
+### 초기 데이터 설정 (Data Setup)
+서버 실행 전, 도서 데이터와 벡터 임베딩을 초기화해야 AI 기능이 정상 동작합니다.
+
+**1. 데이터 로드 (Fixtures)**
+```bash
+# 기본 도서 및 카테고리 데이터 DB 스키마에 로드
+python manage.py loaddata fixtures/master_data.json
+```
+
+**2. 도서 벡터 임베딩 (Embedding)**
+```bash
+# DB에 있는 모든 도서 정보를 벡터화하여 ChromaDB에 저장 (약 1~2분 소요)
+python manage.py embed_books
+```
+*주의: `.env` 파일에 `OPENAI_API_KEY`가 올바르게 설정되어 있어야 합니다.*

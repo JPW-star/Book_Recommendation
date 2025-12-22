@@ -42,5 +42,5 @@ def account_management(request):
 @api_view(['GET'])
 def profile(request, username):
     person = get_object_or_404(User, username=username)
-    serializer = UserSerializer(person)
+    serializer = UserSerializer(person, context={'request': request})
     return Response(serializer.data)

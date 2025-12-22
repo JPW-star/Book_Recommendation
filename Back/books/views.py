@@ -14,7 +14,7 @@ def book_list(request):
         books = Book.objects.filter(category__name=category_name)
     else:
         books = Book.objects.all()
-    serializer = BookListSerializer(books, many=True)
+    serializer = BookListSerializer(books, many=True, context={'request': request})
     return Response(serializer.data)
 
 @api_view(['GET'])
@@ -34,7 +34,7 @@ def book_likes(request, book_pk):
     else:
         book.like_users.add(request.user)
         liked = True
-    return Response({'liked': liked})
+    return Response({'liked': liked, 'count': book.like_users.count()})
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
@@ -47,5 +47,5 @@ def category_list(request):
 @permission_classes([AllowAny])
 def top_books(request):
     books = Book.objects.all().order_by('-customerReviewRank')[:10]
-    serializer = BookListSerializer(books, many=True)
+    serializer = BookListSerializer(books, many=True, context={'request': request})
     return Response(serializer.data)

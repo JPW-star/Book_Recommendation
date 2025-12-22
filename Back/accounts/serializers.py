@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from dj_rest_auth.registration.serializers import RegisterSerializer
+from books.serializers import BookSimpleSerializer
 
 User = get_user_model()
 
@@ -18,6 +19,8 @@ class CustomRegisterSerializer(RegisterSerializer):
 class UserSerializer(serializers.ModelSerializer):
     followers_count = serializers.IntegerField(source='followers.count', read_only=True)
     followings_count = serializers.IntegerField(source='followings.count', read_only=True)
+
+    liked_books = BookSimpleSerializer(many=True, read_only=True)
 
     class Meta:
         model = User

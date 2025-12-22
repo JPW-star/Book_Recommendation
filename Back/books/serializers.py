@@ -10,6 +10,7 @@ class CategorySerializer(serializers.ModelSerializer):
 class BookListSerializer(serializers.ModelSerializer):
     is_liked = serializers.SerializerMethodField()
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)
+    cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Book
@@ -20,6 +21,11 @@ class BookListSerializer(serializers.ModelSerializer):
         if user.is_authenticated:
             return obj.like_users.filter(pk=user.pk).exists()
         return False
+
+    def get_cover(self, obj):
+        if obj.cover:
+            return obj.cover.replace('coversum', 'cover500')
+        return obj.cover
 
 class CategorySimpleSerializer(serializers.ModelSerializer):
     class Meta:
@@ -28,15 +34,23 @@ class CategorySimpleSerializer(serializers.ModelSerializer):
 
 class BookSimpleSerializer(serializers.ModelSerializer):
     category = CategorySimpleSerializer(read_only=True)
+    cover = serializers.SerializerMethodField()
+
     class Meta:
         model = Book
         fields = ('id', 'title', 'author', 'cover', 'category')
+
+    def get_cover(self, obj):
+        if obj.cover:
+            return obj.cover.replace('coversum', 'cover500')
+        return obj.cover
 
 class BookDetailSerializer(serializers.ModelSerializer):
     category = CategorySerializer(read_only=True)
     threads = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)
     is_liked = serializers.SerializerMethodField()
+    cover = serializers.SerializerMethodField()
 
     class Meta:
         model = Book
@@ -47,3 +61,8 @@ class BookDetailSerializer(serializers.ModelSerializer):
         if user.is_authenticated:
             return obj.like_users.filter(pk=user.pk).exists()
         return False
+
+    def get_cover(self, obj):
+        if obj.cover:
+            return obj.cover.replace('coversum', 'cover500')
+        return obj.cover

@@ -110,7 +110,7 @@ def collect_master_books():
                             "author": item.get('author', ''),
                             "description": item.get('description', ''),
                             "isbn13": isbn,
-                            "cover": item.get('cover', ''),
+                            "cover": item.get('cover', '').replace('coversum', 'cover500'),
                             "pubdate": item.get('pubDate', ''),
                             "publisher": item.get('publisher', ''),
                             "customerReviewRank": item.get('customerReviewRank', 0),

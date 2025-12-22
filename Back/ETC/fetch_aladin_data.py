@@ -48,7 +48,7 @@ def fetch_bestsellers(page):
                         "author": item.get('author', ''),
                         "description": item.get('description', ''),
                         "isbn13": item.get('isbn13', ''),
-                        "cover": item.get('cover', ''),
+                        "cover": item.get('cover', '').replace('coversum', 'cover500'),
                         "pubdate": item.get('pubDate', ''),
                         "publisher": item.get('publisher', ''),
                         "customerReviewRank": item.get('customerReviewRank', 0),

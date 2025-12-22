@@ -25,8 +25,8 @@
                     </div>
                 </RouterLink>
 
-                <form @submit.prevent="likeBooks(firstBook.id)">
-                    <input type="submit" value="좋아요">
+                <form v-if="firstBook" @submit.prevent="likeBooks(firstBook)">
+                    <input type="submit" :value="firstBook.liked ? '좋아요 취소' : '좋아요'">
                 </form>
             </div>
 
@@ -70,11 +70,9 @@ const starRates = computed(() => {
     return `${(halfStarScore / 5) * 100}%`
 })
 
-const likeBooks = function (bookId) {
-    const payload = {
-        bookId: bookId
-    }
-    userStore.likeBooks(payload)
+const likeBooks = function (book) {
+
+    userStore.likeBooks(book)
 }
 
 

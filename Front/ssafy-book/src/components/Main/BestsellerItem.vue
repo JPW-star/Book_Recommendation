@@ -13,8 +13,8 @@
                 <p class="book-author">{{ props.book.author }}</p>
             </div>
         </RouterLink>
-        <form @submit.prevent="likeBooks(firstBook.id)">
-            <input type="submit" value="좋아요">
+        <form v-if="props.book" @submit.prevent="likeBooks(props.book)">
+            <input type="submit" :value="props.book.liked ? '좋아요 취소' : '좋아요'">
         </form>
     </div>
 
@@ -36,11 +36,8 @@ const starRates = computed(() => {
     return `${(halfStarScore / 5) * 100}%`
 })
 
-const likeBooks = function (bookId) {
-    const payload = {
-        bookId: bookId
-    }
-    userStore.likeBooks(payload)
+const likeBooks = function (book) {
+    userStore.likeBooks(book)
 }
 </script>
 

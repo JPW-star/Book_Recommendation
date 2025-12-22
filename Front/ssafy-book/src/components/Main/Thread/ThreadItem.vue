@@ -1,21 +1,23 @@
 <template>
-    <div class="thread-card">
-        <div class="book-cover">
-            <div class="overlay">
-                <p class="thread-content">{{ props.thread.content }}</p>
-            </div>
-        </div> <!-- .book-cover end -->
+    <RouterLink :to="{ name: 'threadDetail', params: { bookId: props.thread.book.id, threadId: props.thread.id } }">
+        <div class="thread-card">
+            <div class="book-cover">
+                <div class="overlay">
+                    <p class="thread-content">{{ props.thread.content }}</p>
+                </div>
+            </div> <!-- .book-cover end -->
 
-        <div class="info">
-            <img :src="props.thread.book.cover" alt="책 표지">
+            <div class="info">
+                <img :src="props.thread.book.cover" alt="책 표지">
 
-            <div class="text">
-                <h3 class="thread-title">{{ props.thread.title }}</h3>
-                <p class="thread-user">{{ props.thread.user.username }}</p>
-                <p class="thread-date">{{ createdDate }}</p>
-            </div>
-        </div> <!-- .info end -->
-    </div>
+                <div class="text">
+                    <h3 class="thread-title">{{ props.thread.title }}</h3>
+                    <p class="thread-user">{{ props.thread.user.username }}</p>
+                    <p class="thread-date">{{ createdDate }}</p>
+                </div>
+            </div> <!-- .info end -->
+        </div>
+    </RouterLink>
 </template>
 
 <script setup>

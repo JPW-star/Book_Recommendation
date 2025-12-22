@@ -19,19 +19,31 @@ export const useUserStore = defineStore("user", () => {
     })
   }
 
-  const likeBooks = function(payload){
-    const {bookId} = payload
+  const likeBooks = function(book){
     axios({
       method: 'post',
-      url: `${BASE_URL}/${bookId}/likes/`,
+      url: `${BASE_URL}/${book.id}/likes/`,
       headers: {
         Authorization: `Token ${accountStore.token}`,
       },
     }).then((res) => {
-      console.log(res.data)
-      console.log('책 좋아요~')
+      book.liked = !book.liked
+      book.liked = res.data.liked
+    }).catch(err => console.log(err.response.data))
+  } 
+
+  const likeThread = function(thread){
+    axios({
+      method: 'post',
+      url: `${BASE_URL}/${thread.id}/likes/`,
+      headers: {
+        Authorization: `Token ${accountStore.token}`,
+      },
+    }).then((res) => {
+      thread.liked = !thread.liked
+      thread.liked = res.data.liked
     }).catch(err => console.log(err.response.data))
   }
 
-  return { BASE_URL, likeBooks };
-});
+  return { BASE_URL, likeBooks, likeThread };
+}, {persist: true});

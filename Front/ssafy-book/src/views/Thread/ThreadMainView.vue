@@ -4,7 +4,7 @@
             <h2>Thread</h2>
             <ul class="nav-list">
                 <li class="nav-item" @click="showThreads('all')">All</li>
-                <li class="nav-item" @click="showThreads('followers')">Fllowers</li>
+                <li class="nav-item" @click="showThreads('followers')">Followers</li>
             </ul>
             <button>search</button>
         </div>

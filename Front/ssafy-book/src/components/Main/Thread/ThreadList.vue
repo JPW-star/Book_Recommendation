@@ -24,4 +24,30 @@ onMounted(() => {
 
 </script>
 
-<style scoped></style>
+<style scoped>
+h2 {
+    max-width: 1440px;
+    margin: 0 auto 24px;
+    padding: 0 40px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #2a2a2a;
+}
+
+.thread-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 40px;
+    min-height: 380px; /* keeps blanks visible when < 3 */
+}
+
+@media (max-width: 960px) {
+    .thread-list {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+}
+</style>

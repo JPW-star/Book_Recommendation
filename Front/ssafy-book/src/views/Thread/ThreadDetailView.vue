@@ -1,7 +1,7 @@
 <template>
     <div>
         <div class="left">
-            <Author :book="book" />
+            <Profile :thread="thread" />
             <Book :book="book" />
         </div>
         <hr>
@@ -14,7 +14,7 @@
 
 <script setup>
 import Comment from '@/components/ThreadDetail/Comment/Comment.vue';
-import Author from '@/components/ThreadDetail/Author.vue';
+import Profile from '@/components/ThreadDetail/Profile.vue';
 import Book from '@/components/ThreadDetail/Book.vue';
 import Thread from '@/components/ThreadDetail/Thread.vue';
 

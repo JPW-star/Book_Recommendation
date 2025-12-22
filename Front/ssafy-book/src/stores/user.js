@@ -38,6 +38,7 @@ export const useUserStore = defineStore("user", () => {
         Authorization: `Token ${accountStore.token}`,
       },
     }).then((res) => {
+      console.log(book)
       book.is_liked = !book.is_liked
       book.is_liked = res.data.liked
     }).catch(err => console.log(err.response.data))

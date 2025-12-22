@@ -61,7 +61,7 @@ const router = createRouter({
       component: ThreadDetailView,
     },
     {
-      path: "/profile",
+      path: "/profile/:name",
       name: "profile",
       component: ProfileView,
     },

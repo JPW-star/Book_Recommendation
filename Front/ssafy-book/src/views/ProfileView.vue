@@ -1,7 +1,7 @@
 <template>
-    <div v-if="userStore.user">
-        <User :user="userStore.user" />
-        <Thread />
+    <div v-if="profileUser">
+        <User :username="profileUser" />
+        <!-- <Thread :threads=""/> -->
     </div>
 </template>
 
@@ -9,12 +9,15 @@
 import Thread from '@/components/Profile.vue/Thread.vue';
 import User from '@/components/Profile.vue/User.vue';
 import { useUserStore } from '@/stores/user';
-import { onMounted } from 'vue';
+import { onMounted, computed, watch, ref } from 'vue';
+import { useRoute } from 'vue-router';
 
 const userStore = useUserStore()
+const route = useRoute()
 
-onMounted(() => {
-    userStore.getUser()
+const profileUser = computed(() => {
+    console.log(route.params.name)
+    return route.params.name
 })
 </script>
 

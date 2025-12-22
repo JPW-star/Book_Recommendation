@@ -19,7 +19,9 @@
 
             <RouterLink :to="{ name: 'signin' }" v-if="!accountStore.isLogin" class="signin">Sign In</RouterLink>
             <RouterLink :to="{ name: 'signup' }" v-if="!accountStore.isLogin" class="signup">Sign Up</RouterLink>
-            <RouterLink v-if="accountStore.isLogin" :to="{ name: 'profile' }">Profile</RouterLink>
+            <RouterLink v-if="accountStore.isLogin && userStore.user"
+                :to="{ name: 'profile', params: { name: userStore.user.username } }">Profile
+            </RouterLink>
 
             <button v-if="accountStore.isLogin" @click="logOut">Logout</button>
         </div>
@@ -29,11 +31,13 @@
 <script setup>
 import { RouterLink } from 'vue-router';
 import { useAccountStore } from '@/stores/accounts';
-import { ref } from 'vue';
+import { useUserStore } from '@/stores/user';
+import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 
 const accountStore = useAccountStore()
+const userStore = useUserStore()
 const searchText = ref('')
 const router = useRouter()
 
@@ -44,6 +48,19 @@ const logOut = function () {
 const search = function () {
     router.push({ name: 'search', query: { target: searchText.value } })
 }
+
+watch(
+    () => accountStore.token,
+    (newToken) => {
+        if (newToken) {
+            userStore.getUser()
+        } else {
+            userStore.user = null
+        }
+    },
+    { immediate: true }
+)
+
 </script>
 
 <style scoped>

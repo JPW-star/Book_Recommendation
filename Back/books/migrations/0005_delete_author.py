@@ -6,11 +6,11 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('books', '0004_author'),
+        ("books", "0004_author"),
     ]
 
     operations = [
         migrations.DeleteModel(
-            name='Author',
+            name="Author",
         ),
     ]

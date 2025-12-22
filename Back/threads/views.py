@@ -15,7 +15,7 @@ def thread_list_create(request):
         serializer = ThreadListSerializer(threads, many=True, context={'request': request})
         return Response(serializer.data)
     elif request.method == 'POST':
-        serializer = ThreadDetailSerializer(data=request.data)
+        serializer = ThreadDetailSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             serializer.save(user=request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)

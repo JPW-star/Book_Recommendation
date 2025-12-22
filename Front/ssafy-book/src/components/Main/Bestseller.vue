@@ -26,7 +26,7 @@
                 </RouterLink>
 
                 <form v-if="firstBook" @submit.prevent="likeBooks(firstBook)">
-                    <input type="submit" :value="firstBook.liked ? '좋아요 취소' : '좋아요'">
+                    <input type="submit" :value="firstBook.is_liked ? '좋아요 취소' : '좋아요'">
                 </form>
             </div>
 

@@ -1,13 +1,15 @@
 <template>
     <div class="thread-box">
-        <div class="info">
-            <h2>{{ thread.title }}</h2>
-            <p>{{ thread.user.username }}</p>
-        </div>
+        <RouterLink :to="{ name: 'threadDetail', params: { bookId: thread.book.id, threadId: thread.id } }">
+            <div class="info">
+                <h2>{{ thread.title }}</h2>
+                <p>{{ thread.user.username }}</p>
+            </div>
 
-        <div class="create-date">
-            <p>{{ thread.created_at }}</p>
-        </div>
+            <div class="create-date">
+                <p>{{ thread.created_at }}</p>
+            </div>
+        </RouterLink>
     </div>
 </template>
 

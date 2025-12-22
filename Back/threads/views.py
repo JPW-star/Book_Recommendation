@@ -12,7 +12,7 @@ from .serializers import ThreadListSerializer, ThreadDetailSerializer, CommentSe
 def thread_list_create(request):
     if request.method == 'GET':
         threads = Thread.objects.all().order_by('-created_at')
-        serializer = ThreadListSerializer(threads, many=True)
+        serializer = ThreadListSerializer(threads, many=True, context={'request': request})
         return Response(serializer.data)
     elif request.method == 'POST':
         serializer = ThreadDetailSerializer(data=request.data)
@@ -27,7 +27,7 @@ def thread_detail(request, thread_pk):
     thread = get_object_or_404(Thread, pk=thread_pk)
     
     if request.method == 'GET':
-        serializer = ThreadDetailSerializer(thread)
+        serializer = ThreadDetailSerializer(thread, context={'request': request})
         return Response(serializer.data)
     
     # Check permission for PUT/DELETE
@@ -55,7 +55,7 @@ def thread_likes(request, thread_pk):
     else:
         thread.like_users.add(request.user)
         liked = True
-    return Response({'liked': liked})
+    return Response({'liked': liked, 'count': thread.like_users.count()})
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticatedOrReadOnly])
@@ -88,5 +88,5 @@ def comment_delete(request, comment_pk):
 @permission_classes([AllowAny])
 def top_threads(request):
     threads = Thread.objects.annotate(like_count=Count('like_users')).order_by('-like_count', '-created_at')[:5]
-    serializer = ThreadListSerializer(threads, many=True)
+    serializer = ThreadListSerializer(threads, many=True, context={'request': request})
     return Response(serializer.data)

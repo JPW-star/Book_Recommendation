@@ -57,7 +57,19 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "followings_count": 5,
   "threads": [1, 5],        // 작성한 게시글 ID 리스트
   "comments": [10, 12],      // 작성한 댓글 ID 리스트
-  "liked_books": [2, 4],     // 좋아요 누른 도서 ID 리스트
+  "liked_books": [           // 좋아요 누른 도서 상세 정보 리스트 (변경됨)
+    {
+        "id": 2,
+        "title": "해리포터",
+        "cover": "...",
+        "author": "J.K. Rowling",
+        "category": {
+            "id": 1,
+            "name": "소설"
+        }
+    },
+    ...
+  ],
   "liked_threads": [101]     // 좋아요 누른 게시글 ID 리스트
 }
 ```
@@ -86,6 +98,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
     "name": "소설"
   },
   "like_users": [2, 5, 8], // 좋아요 누른 유저 ID 리스트
+  "like_count": 3,         // 좋아요 개수
+  "is_liked": true,        // 현재 로그인한 유저의 좋아요 여부 (True/False)
   "threads": [101, 105]    // 관련 게시글 ID 리스트
 }
 ```
@@ -121,7 +135,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
       "created_at": "2024-05-20T11:00:00Z"
     }
   ],
-  "like_users": [1, 3] // 좋아요 누른 유저 ID 리스트
+  "like_users": [1, 3], // 좋아요 누른 유저 ID 리스트
+  "is_liked": true      // (NEW) 현재 로그인한 유저의 좋아요 여부
 }
 ```
 
@@ -150,6 +165,12 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 #### [댓글(Comment) 관련]
 - **작성 권한:** 로그인 필수(Token 인증)이며, 성공 시 작성된 댓글 데이터가 반환됩니다.
 - **삭제 권한:** 댓글 삭제는 **작성자 본인**만 가능합니다.
+
+#### [좋아요(Likes) 관련 - NEW 🌟]
+- **적용 대상:** 도서(Books) 및 게시글(Threads) 모두 동일하게 적용됩니다.
+- **목록 조회 시:** 목록/상세 조회 시 각 객체에 `is_liked: true/false` 필드가 자동으로 추가됩니다. 이를 통해 별도 로직 없이 하트 UI를 그릴 수 있습니다. (비로그인 시 무조건 `false`)
+- **버튼 클릭 시:** 좋아요 토글(`POST`) 요청의 응답으로 `liked` (boolean) 상태뿐만 아니라 갱신된 `count` (integer) 값도 함께 반환됩니다. 이를 사용하여 UI의 숫자를 즉시 업데이트하세요.
+- **마이페이지:** 프로필 조회 시 `liked_books` 필드에 도서의 상세 정보(제목, 표지, 카테고리명 등)가 포함되어 내려오므로, 추가 요청 없이 '내가 찜한 도서' 목록을 구현할 수 있습니다.
 
 ---
 

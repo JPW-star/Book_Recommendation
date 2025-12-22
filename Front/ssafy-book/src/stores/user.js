@@ -7,15 +7,26 @@ export const useUserStore = defineStore("user", () => {
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
   const accountStore = useAccountStore()
   const followings = ref([]);
-  const users = ref([]);
+  const user = ref(null);
 
   const getFollowings = function () {
     axios({});
   };
 
-  const getUsers = function(){
+  const getUser = function(){
+    const headers = {}
+    if (accountStore.token) {
+      headers.Authorization = `Token ${accountStore.token}`
+  }
+
     axios({
-        
+        method: 'get',
+        url: `http://127.0.0.1:8000/dj-rest-auth/user/`,
+        headers,
+    }).then(res => {
+      user.value= res.data
+    }).catch(err => {
+      console.log(err.response.data)
     })
   }
 
@@ -27,8 +38,8 @@ export const useUserStore = defineStore("user", () => {
         Authorization: `Token ${accountStore.token}`,
       },
     }).then((res) => {
-      book.liked = !book.liked
-      book.liked = res.data.liked
+      book.is_liked = !book.is_liked
+      book.is_liked = res.data.liked
     }).catch(err => console.log(err.response.data))
   } 
 
@@ -40,10 +51,10 @@ export const useUserStore = defineStore("user", () => {
         Authorization: `Token ${accountStore.token}`,
       },
     }).then((res) => {
-      thread.liked = !thread.liked
-      thread.liked = res.data.liked
+      thread.is_liked = !thread.is_liked
+      thread.is_liked = res.data.liked
     }).catch(err => console.log(err.response.data))
   }
 
-  return { BASE_URL, likeBooks, likeThread };
+  return { BASE_URL, likeBooks, likeThread, getUser, user };
 }, {persist: true});

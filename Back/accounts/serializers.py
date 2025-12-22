@@ -19,12 +19,13 @@ class CustomRegisterSerializer(RegisterSerializer):
 class UserSerializer(serializers.ModelSerializer):
     followers_count = serializers.IntegerField(source='followers.count', read_only=True)
     followings_count = serializers.IntegerField(source='followings.count', read_only=True)
+    is_following = serializers.SerializerMethodField()
 
     liked_books = BookSimpleSerializer(many=True, read_only=True)
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'threads', 'comments', 'liked_books', 'liked_threads')
+        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'is_following', 'threads', 'comments', 'liked_books', 'liked_threads')
         extra_kwargs = {
             'password': {'write_only': True},
             'username': {'required': False},
@@ -34,3 +35,9 @@ class UserSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         user = User.objects.create_user(**validated_data)
         return user
+
+    def get_is_following(self, obj):
+        request = self.context.get('request')
+        if request and request.user.is_authenticated:
+            return obj.followers.filter(pk=request.user.pk).exists()
+        return False

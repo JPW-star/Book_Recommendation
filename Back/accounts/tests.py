@@ -50,3 +50,40 @@ class AccountTests(TestCase):
         response = self.client.post(self.login_url, login_data, format='json')
         # dj-rest-auth typically returns 400 for invalid credentials
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_is_following_field(self):
+        """Test is_following field in profile response"""
+        # 1. Setup users
+        me = User.objects.create_user(username='me', password='password123', email='me@test.com')
+        other = User.objects.create_user(username='other', password='password123', email='other@test.com')
+        
+        # 2. Login as 'me'
+        response = self.client.post(self.login_url, {
+            'username': 'me', 'password': 'password123'
+        }, format='json')
+        token = response.data.get('key')
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token)
+
+        profile_url = f'/api/v1/accounts/profile/{other.username}/'
+        
+        # 3. Check initial state (Not following)
+        response = self.client.get(profile_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data['is_following'])
+
+        # 4. Follow 'other'
+        follow_url = f'/api/v1/accounts/{other.pk}/follow/'
+        self.client.post(follow_url)
+        
+        # 5. Check state after follow (Following)
+        response = self.client.get(profile_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data['is_following'])
+
+        # 6. Unfollow 'other'
+        self.client.post(follow_url)
+        
+        # 7. Check state after unfollow (Not following)
+        response = self.client.get(profile_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data['is_following'])

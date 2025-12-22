@@ -5,7 +5,12 @@ from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.db.models import Count
 from .models import Thread, Comment
-from .serializers import ThreadListSerializer, ThreadDetailSerializer, CommentSerializer
+from .serializers import (
+    ThreadListSerializer, 
+    ThreadDetailSerializer, 
+    CommentSerializer,
+    ThreadSimpleSerializer
+)
 
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticatedOrReadOnly])
@@ -89,4 +94,13 @@ def comment_delete(request, comment_pk):
 def top_threads(request):
     threads = Thread.objects.annotate(like_count=Count('like_users')).order_by('-like_count', '-created_at')[:5]
     serializer = ThreadListSerializer(threads, many=True, context={'request': request})
+    return Response(serializer.data)
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def my_threads(request):
+    threads = Thread.objects.filter(user=request.user) \
+                            .only('id', 'title', 'created_at') \
+                            .order_by('-created_at')
+    serializer = ThreadSimpleSerializer(threads, many=True)
     return Response(serializer.data)

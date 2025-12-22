@@ -23,6 +23,7 @@
 | | 댓글 조회/작성 | `GET/POST` | `/api/v1/threads/<thread_pk>/comments/` | 조회:누구나, 작성:로그인 필수 |
 | | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
 | | **인기 게시글 상위 5** | `GET` | `/api/v1/threads/top/` | 누구나 |
+| | **내가 작성한 스레드** | `GET` | `/api/v1/threads/my/` | 로그인 필수 |
 | **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
 
 ---
@@ -141,6 +142,18 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
+### 내가 작성한 스레드 (My Threads - Optimized)
+```json
+[
+  {
+    "id": 1,
+    "title": "게시글 제목만 포함된 가벼운 리스트",
+    "created_at": "2024-05-20T10:00:00Z"
+  },
+  ...
+]
+```
+
 ### 댓글 (Comment)
 ```json
 {
@@ -162,6 +175,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 - **데이터 포함:** 게시글 조회(GET) 시 작성자(`user`) 정보와 함께, 연결된 도서의 핵심 정보(`id, title, author, cover`)가 포함되어 내려옵니다.
 - **댓글 수:** 목록 및 상세 조회 시 제공되는 `comment_count` 필드를 활용해 댓글 수를 간편하게 표시할 수 있습니다.
 - **작성(POST):** 게시글 생성 시 `book` 필드에는 도서의 **ID(숫자)**값만 담아서 요청합니다.
+- **마이페이지 목록 조회(GET /my/):** 프로필 페이지 최적화를 위해 본문(`content`)을 제외한 **제목(`title`)과 ID, 날짜**만 반환합니다. 링크 이동용으로 설계되었습니다.
 
 #### [댓글(Comment) 관련]
 - **작성 권한:** 로그인 필수(Token 인증)이며, 성공 시 작성된 댓글 데이터가 반환됩니다.

@@ -17,6 +17,11 @@ class CommentSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ('thread', 'user')
 
+class ThreadSimpleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Thread
+        fields = ('id', 'title', 'created_at')
+
 class ThreadListSerializer(serializers.ModelSerializer):
     user = UserSimpleSerializer(read_only=True)
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)

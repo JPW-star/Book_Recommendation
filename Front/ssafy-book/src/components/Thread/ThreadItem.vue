@@ -1,12 +1,11 @@
 <template>
     <div class="thread-card">
-        {{ props.thread.book }}
         <RouterLink :to="{ name: 'threadDetail', params: { threadId: props.thread.id, bookId: props.thread.book.id } }">
             <div class="thread-cover">
                 <div class="thread-img">
                     <img :src="props.thread.book.cover" alt="도서 이미지">
                 </div>
-                <span>{{ props.thread.book.category }}</span>
+                <span>{{ props.thread.book.category.name }}</span>
             </div>
 
             <div class="thread-info">

@@ -14,7 +14,7 @@
             </div>
         </RouterLink>
         <form v-if="props.book" @submit.prevent="likeBooks(props.book)">
-            <input type="submit" :value="props.book.liked ? '좋아요 취소' : '좋아요'">
+            <input type="submit" :value="props.book.is_liked ? '좋아요 취소' : '좋아요'">
         </form>
     </div>
 

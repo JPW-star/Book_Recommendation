@@ -19,7 +19,8 @@
 
             <RouterLink :to="{ name: 'signin' }" v-if="!accountStore.isLogin" class="signin">Sign In</RouterLink>
             <RouterLink :to="{ name: 'signup' }" v-if="!accountStore.isLogin" class="signup">Sign Up</RouterLink>
-            <RouterLink :to="{ name: 'profile' }" v-if="accountStore.isLogin">Profile</RouterLink>
+            <RouterLink v-if="accountStore.isLogin" :to="{ name: 'profile' }">Profile</RouterLink>
+
             <button v-if="accountStore.isLogin" @click="logOut">Logout</button>
         </div>
     </div>
@@ -31,6 +32,7 @@ import { useAccountStore } from '@/stores/accounts';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
+
 const accountStore = useAccountStore()
 const searchText = ref('')
 const router = useRouter()
@@ -38,7 +40,6 @@ const router = useRouter()
 const logOut = function () {
     accountStore.logOut()
 }
-
 
 const search = function () {
     router.push({ name: 'search', query: { target: searchText.value } })

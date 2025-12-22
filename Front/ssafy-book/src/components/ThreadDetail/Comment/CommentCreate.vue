@@ -27,6 +27,7 @@ const createComment = function () {
         bookId: props.bookId,
     }
     threadStore.createComment(payload)
+    content.value = ""
 }
 </script>
 

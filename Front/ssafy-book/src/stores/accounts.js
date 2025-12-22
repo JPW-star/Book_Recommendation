@@ -2,6 +2,7 @@ import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 import axios from "axios";
 import { useRouter } from "vue-router";
+import { useUserStore } from "./user";
 
 export const useAccountStore = defineStore(
   "account",
@@ -9,6 +10,7 @@ export const useAccountStore = defineStore(
     const token = ref(null);
     const BASE_URL = "http://127.0.0.1:8000";
     const router = useRouter();
+    const userStore = useUserStore()
     // 회원가입
     const signUp = function (payload) {
       const { username, password1, password2, email } = payload;

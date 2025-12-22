@@ -3,9 +3,9 @@
         <!-- left -->
         <div class="left">
             <h1 class="logo">Book the Garden</h1>
-            <form class="search">
-                <input type="text" placeholder="Search">
-                <input type="submit" value="submit">
+            <form @submit.prevent="search">
+                <input type="text" placeholder="Search" class="search-box" v-model="searchText">
+                <input type="submit" value="search">
             </form>
             <p class="description">
                 simple description here
@@ -22,7 +22,17 @@
 </template>
 
 <script setup>
+import { RouterLink } from 'vue-router';
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 
+const searchText = ref('')
+const router = useRouter()
+
+
+const search = function () {
+    router.push({ name: 'search', query: { target: searchText.value } })
+}
 </script>
 
 <style scoped></style>

@@ -182,3 +182,70 @@ class LikeFeatureTests(APITestCase):
         self.assertIn('id', category_data)
         self.assertIn('name', category_data)
         self.assertEqual(category_data['name'], 'Novel')
+
+from threads.models import Thread
+
+class ThreadLikeTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='threaduser', password='password123')
+        self.category = Category.objects.create(name='Novel')
+        self.book = Book.objects.create(
+            title='Thread Book',
+            author='Author',
+            description='Desc',
+            isbn13='9999999999999',
+            cover='http://example.com/cover.jpg',
+            pubdate='2023-01-01',
+            publisher='Pub',
+            category=self.category
+        )
+        self.thread = Thread.objects.create(
+            user=self.user,
+            book=self.book,
+            title='Test Thread',
+            content='Test Content'
+        )
+        self.thread_list_url = reverse('threads:thread_list_create')
+        self.thread_detail_url = reverse('threads:thread_detail', kwargs={'thread_pk': self.thread.pk})
+        self.thread_like_url = reverse('threads:thread_likes', kwargs={'thread_pk': self.thread.pk})
+
+    def test_thread_is_liked_field(self):
+        """
+        [Thread] 'is_liked' and 'like_count' should be correct in list/detail views.
+        """
+        self.client.force_authenticate(user=self.user)
+        
+        # 1. Before Like
+        res = self.client.get(self.thread_list_url)
+        self.assertFalse(res.data[0]['is_liked'])
+        self.assertEqual(res.data[0]['like_count'], 0)
+        
+        # 2. Add Like
+        self.thread.like_users.add(self.user)
+        
+        # 3. After Like (List View)
+        res = self.client.get(self.thread_list_url)
+        self.assertTrue(res.data[0]['is_liked'])
+        self.assertEqual(res.data[0]['like_count'], 1)
+
+        # 4. After Like (Detail View)
+        res = self.client.get(self.thread_detail_url)
+        self.assertTrue(res.data['is_liked'])
+        self.assertEqual(res.data['like_count'], 1)
+
+    def test_thread_like_toggle(self):
+        """
+        [Thread] POST to like view should toggle status and return updated count.
+        """
+        self.client.force_authenticate(user=self.user)
+        
+        # Like
+        res = self.client.post(self.thread_like_url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['liked'])
+        self.assertEqual(res.data['count'], 1)
+        
+        # Unlike
+        res = self.client.post(self.thread_like_url)
+        self.assertFalse(res.data['liked'])
+        self.assertEqual(res.data['count'], 0)

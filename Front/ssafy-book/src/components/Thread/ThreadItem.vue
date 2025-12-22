@@ -1,6 +1,7 @@
 <template>
-    <RouterLink :to="{ name: 'threadDetail', params: { threadId: props.thread.id, bookId: props.thread.book.id } }">
-        <div class="thread-card">
+    <div class="thread-card">
+        {{ props.thread.book }}
+        <RouterLink :to="{ name: 'threadDetail', params: { threadId: props.thread.id, bookId: props.thread.book.id } }">
             <div class="thread-cover">
                 <div class="thread-img">
                     <img :src="props.thread.book.cover" alt="도서 이미지">
@@ -17,8 +18,8 @@
                 </div>
             </div>
 
-        </div>
-    </RouterLink>
+        </RouterLink>
+    </div>
 </template>
 
 <script setup>

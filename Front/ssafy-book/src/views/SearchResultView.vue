@@ -8,7 +8,13 @@
 
         <ul v-else>
             <li v-for="book in filteredBooks" :key="book.id">
-                {{ book.title }} - {{ book.author }}
+                <div class="book-img">
+                    <img :src="book.cover" :alt="book.title">
+                </div>
+                <div class="book-info">
+                    <h3>{{ book.title }}</h3>
+                    <p>{{ book.author }}</p>
+                </div>
             </li>
         </ul>
     </div>

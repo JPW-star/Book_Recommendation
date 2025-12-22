@@ -7,24 +7,29 @@
                 <p>어떤 걸 기준으로...</p>
             </div>
 
-            <RouterLink :to="{ name: 'bookDetail', params: { id: firstBook.id } }" class="book" v-if="firstBook">
-                <div class="book-cover">
-                    <img :src="firstBook.cover" alt="도서 이미지">
-                </div>
-
-                <div class="book-info">
-                    <div class="rating">
-                        <div class="stars-bg">★★★★★</div>
-                        <div class="stars-fill" :style="{ width: starRates }">★★★★★</div>
+            <div class="book">
+                <RouterLink :to="{ name: 'bookDetail', params: { id: firstBook.id } }" class="book" v-if="firstBook">
+                    <div class="book-cover">
+                        <img :src="firstBook.cover" alt="도서 이미지">
                     </div>
-                    <h3 class="book-title">{{ firstBook.title }}</h3>
-                    <p class="book-author">{{ firstBook.author }}</p>
-                    <p class="book-pub">{{ firstBook.publisher }} | {{ firstBook.pubdate }}</p>
-                    <!-- <p class="book-description">{{ firstBook.description }}</p> -->
 
-                    <button class="liked-btn">좋아요</button>
-                </div>
-            </RouterLink>
+                    <div class="book-info">
+                        <div class="rating">
+                            <div class="stars-bg">★★★★★</div>
+                            <div class="stars-fill" :style="{ width: starRates }">★★★★★</div>
+                        </div>
+                        <h3 class="book-title">{{ firstBook.title }}</h3>
+                        <p class="book-author">{{ firstBook.author }}</p>
+                        <p class="book-pub">{{ firstBook.publisher }} | {{ firstBook.pubdate }}</p>
+                        <!-- <p class="book-description">{{ firstBook.description }}</p> -->
+                    </div>
+                </RouterLink>
+
+                <form v-if="firstBook" @submit.prevent="likeBooks(firstBook)">
+                    <input type="submit" :value="firstBook.liked ? '좋아요 취소' : '좋아요'">
+                </form>
+            </div>
+
         </div>
 
         <!-- bottom -->
@@ -38,9 +43,11 @@
 <script setup>
 import { onMounted, computed } from 'vue';
 import { useBookStore } from '@/stores/book';
+import { useUserStore } from '@/stores/user';
 import BestsellerItem from '@/components/Main/BestsellerItem.vue';
 
 const bookStore = useBookStore()
+const userStore = useUserStore()
 
 onMounted(() => {
     // bookStore.getTopBooks()
@@ -62,6 +69,11 @@ const starRates = computed(() => {
     const halfStarScore = Math.round(fiveStarScore * 2) / 2
     return `${(halfStarScore / 5) * 100}%`
 })
+
+const likeBooks = function (book) {
+
+    userStore.likeBooks(book)
+}
 
 
 </script>

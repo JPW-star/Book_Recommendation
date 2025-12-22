@@ -51,7 +51,7 @@ const router = createRouter({
       component: ThreadMainView,
     },
     {
-      path: "/thread/:bookId/create",
+      path: "/:bookId/thread/create",
       name: "threadCreate",
       component: ThreadCreateView,
     },
@@ -76,6 +76,13 @@ const router = createRouter({
       component: SearchResultView,
     },
   ],
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+
+    return { top: 0 }
+  },
 });
 
 export default router;

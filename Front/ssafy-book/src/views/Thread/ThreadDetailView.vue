@@ -4,7 +4,7 @@
             <Author :book="book" />
             <Book :book="book" />
         </div>
-
+        <hr>
         <div class="right">
             <Thread :thread="thread" />
             <Comment :thread="thread" :book="book" />
@@ -32,18 +32,15 @@ onMounted(() => {
     threadStore.getThreads()
 })
 
-const threadIdx = route.params.threadId
-const bookIdx = route.params.bookId
-
 const book = computed(() => {
-    return bookStore.books.find(() => {
-        return bookIdx === route.params.bookId
+    return bookStore.books.find((book) => {
+        return book.id === Number(route.params.bookId)
     })
 })
 
 const thread = computed(() => {
-    return threadStore.threads.find(() => {
-        return threadIdx === route.params.threadId
+    return threadStore.threads.find((thread) => {
+        return thread.id === Number(route.params.threadId)
     })
 })
 

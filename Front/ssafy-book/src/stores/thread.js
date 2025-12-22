@@ -1,13 +1,15 @@
 import { ref, computed } from "vue";
 import { defineStore } from "pinia";
-import axios from "axios";
 import { useRouter } from "vue-router";
+import axios from "axios";
+import { useAccountStore } from "./accounts";
 
 export const useThreadStore = defineStore("thread", () => {
   const threads = ref([]);
   const topThreads = ref([]);
   const BASE_URL = "http://127.0.0.1:8000/api/v1/threads";
   const router = useRouter();
+  const accountStore = useAccountStore()
 
   const getThreads = function () {
     axios({
@@ -40,11 +42,11 @@ export const useThreadStore = defineStore("thread", () => {
       data: {
         title: title,
         content: content,
-        book_id: bookId,
+        book: bookId,
       },
-      // headers: {
-      //   Authorization: `Token ${accountStore.token}`,
-      // },
+      headers: {
+        Authorization: `Token ${accountStore.token}`,
+      },
     })
       .then((res) => {
         router.push({ name: "thread" });

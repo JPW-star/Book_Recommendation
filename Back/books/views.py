@@ -21,7 +21,7 @@ def book_list(request):
 @permission_classes([AllowAny])
 def book_detail(request, book_pk):
     book = get_object_or_404(Book, pk=book_pk)
-    serializer = BookDetailSerializer(book)
+    serializer = BookDetailSerializer(book, context={'request': request})
     return Response(serializer.data)
 
 @api_view(['POST'])

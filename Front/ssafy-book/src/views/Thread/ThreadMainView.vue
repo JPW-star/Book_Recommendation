@@ -38,7 +38,6 @@ const filteredThreads = computed(() => {
     }
 
     if (currentType.value === 'followers') {
-        pass
     }
 })
 

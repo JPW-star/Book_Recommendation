@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <RouterLink :to="{ name: 'bookDetail', params: { id: book.id } }">
         <div class="book-card">
             <div class="book-cover">
                 <img :src="book.cover" :alt="book.title" />
@@ -14,8 +14,10 @@
                     <span class="book-date">{{ book.pubdate }}</span>
                 </p>
             </div>
+
         </div>
-    </div>
+    </RouterLink>
+
 </template>
 
 <script setup>

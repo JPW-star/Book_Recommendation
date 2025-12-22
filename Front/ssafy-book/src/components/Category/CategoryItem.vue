@@ -20,4 +20,19 @@ const showBookList = function (categoryId) {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.category-item {
+    list-style: none;
+    padding: 12px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 160ms ease, color 160ms ease, transform 120ms ease;
+    color: #1f1f1f;
+}
+
+.category-item:hover {
+    background: rgba(47, 79, 58, 0.08);
+    color: #2f4f3a;
+    transform: translateX(2px);
+}
+</style>

@@ -22,8 +22,7 @@
 <style scoped>
 footer {
     width: 100%;
-    height: 50px;
-    padding: 0 40px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;

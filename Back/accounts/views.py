@@ -8,6 +8,9 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 
 from .serializers import UserSerializer
+from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+from allauth.socialaccount.providers.oauth2.client import OAuth2Client
+from dj_rest_auth.registration.views import SocialLoginView
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -44,3 +47,8 @@ def profile(request, username):
     person = get_object_or_404(User, username=username)
     serializer = UserSerializer(person, context={'request': request})
     return Response(serializer.data)
+
+class GoogleLogin(SocialLoginView):
+    adapter_class = GoogleOAuth2Adapter
+    callback_url = "http://localhost:5173/"
+    client_class = OAuth2Client

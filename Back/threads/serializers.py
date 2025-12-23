@@ -20,7 +20,7 @@ class CommentSerializer(serializers.ModelSerializer):
 class ThreadSimpleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Thread
-        fields = ('id', 'title', 'created_at')
+        fields = ('id', 'title', 'created_at', 'book')
 
 class ThreadListSerializer(serializers.ModelSerializer):
     user = UserSimpleSerializer(read_only=True)

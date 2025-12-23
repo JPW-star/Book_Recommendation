@@ -3,6 +3,8 @@ from django.contrib.auth import get_user_model
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from books.serializers import BookSimpleSerializer
 
+from threads.serializers import ThreadSimpleSerializer
+
 User = get_user_model()
 
 class CustomRegisterSerializer(RegisterSerializer):
@@ -22,6 +24,7 @@ class UserSerializer(serializers.ModelSerializer):
     is_following = serializers.SerializerMethodField()
 
     liked_books = BookSimpleSerializer(many=True, read_only=True)
+    threads = ThreadSimpleSerializer(many=True, read_only=True)
 
     class Meta:
         model = User

@@ -24,7 +24,7 @@
                 </div>
                 <div v-else class="empty-state">
                     <div class="empty-icon">📚</div>
-                    <p>왼쪽에서 조건을 선택하고<br/>추천 받기를 눌러주세요</p>
+                    <p>왼쪽에서 조건을 선택하고<br />추천 받기를 눌러주세요</p>
                 </div>
             </div>
         </div>
@@ -32,11 +32,16 @@
 </template>
 
 <script setup>
-import Prompt from '@/components/ai/prompt.vue';
+import { onMounted } from 'vue';
+import Prompt from '@/components/ai/Prompt.vue';
 import Result from '@/components/ai/Result.vue';
 import { useAIstore } from '@/stores/ai';
 
 const AIstore = useAIstore();
+
+onMounted(() => {
+    AIstore.resetResults();
+});
 </script>
 
 <style scoped>
@@ -101,17 +106,38 @@ const AIstore = useAIstore();
     animation: wave 1.5s ease-in-out infinite;
 }
 
-.wave span:nth-child(1) { animation-delay: 0s; }
-.wave span:nth-child(2) { animation-delay: 0.1s; }
-.wave span:nth-child(3) { animation-delay: 0.2s; }
-.wave span:nth-child(4) { animation-delay: 0.3s; }
-.wave span:nth-child(5) { animation-delay: 0.4s; }
-.wave span:nth-child(6) { animation-delay: 0.5s; }
+.wave span:nth-child(1) {
+    animation-delay: 0s;
+}
+
+.wave span:nth-child(2) {
+    animation-delay: 0.1s;
+}
+
+.wave span:nth-child(3) {
+    animation-delay: 0.2s;
+}
+
+.wave span:nth-child(4) {
+    animation-delay: 0.3s;
+}
+
+.wave span:nth-child(5) {
+    animation-delay: 0.4s;
+}
+
+.wave span:nth-child(6) {
+    animation-delay: 0.5s;
+}
 
 @keyframes wave {
-    0%, 60%, 100% {
+
+    0%,
+    60%,
+    100% {
         transform: translateY(0);
     }
+
     30% {
         transform: translateY(-20px);
     }
@@ -124,9 +150,12 @@ const AIstore = useAIstore();
 }
 
 @keyframes pulse {
-    0%, 100% {
+
+    0%,
+    100% {
         opacity: 0.6;
     }
+
     50% {
         opacity: 1;
     }
@@ -142,6 +171,7 @@ const AIstore = useAIstore();
         opacity: 0;
         transform: translateY(20px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -170,11 +200,11 @@ const AIstore = useAIstore();
     .content-wrapper {
         grid-template-columns: 1fr;
     }
-    
+
     .left-panel {
         position: static;
     }
-    
+
     .right-panel {
         min-height: 300px;
     }

@@ -1,5 +1,6 @@
 <template>
     <div class="result-card">
+        <RouterLink :to="{name: 'bookDetail', params: { id: result.id }}">
         <div class="book-cover">
             <img v-if="result.cover" :src="result.cover" :alt="result.title" />
             <div v-else class="no-cover">📚</div>
@@ -26,6 +27,7 @@
                 </span>
             </div>
         </div>
+        </RouterLink>
     </div>
 </template>
 

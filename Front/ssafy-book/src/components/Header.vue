@@ -32,7 +32,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-3.33 0-6 2.67-6 6h2c0-2.21 1.79-4 4-4s4 1.79 4 4h2c0-3.33-2.67-6-6-6z"/>
                     </svg>
-                    <span>Profile</span>
+                    <span>{{ userStore.user.username }}님</span>
                 </RouterLink>
 
                 <button v-if="accountStore.isLogin" class="logout" @click="logOut">Logout</button>
@@ -134,7 +134,7 @@ watch(
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: #2f4f3a;
+    color: #2F5D9F;
     text-decoration: none;
 }
 
@@ -153,7 +153,7 @@ watch(
     width: 22px;
     height: 22px;
     border-radius: 6px 6px 6px 0;
-    background: linear-gradient(135deg, #2f4f3a, #4f7a5d);
+    background: linear-gradient(135deg, #2F5D9F, #4A7BC8);
     transform: rotate(-10deg);
 }
 
@@ -184,7 +184,7 @@ watch(
     bottom: -4px;
     height: 2px;
     width: 0;
-    background-color: #2f4f3a;
+    background-color: #2F5D9F;
     transition: width 160ms ease;
 }
 
@@ -220,7 +220,7 @@ watch(
 }
 
 .search-box:focus {
-    box-shadow: 0 0 0 2px rgba(47, 79, 58, 0.15);
+    box-shadow: 0 0 0 2px rgba(47, 93, 159, 0.15);
 }
 
 
@@ -237,7 +237,7 @@ watch(
     cursor: pointer;
     display: grid;
     place-items: center;
-    color: #2f4f3a;
+    color: #2F5D9F;
 }
 
 .search-button svg {
@@ -267,34 +267,34 @@ watch(
 /* 흰 버튼 */
 .signin {
     background-color: transparent;
-    border: 1px solid #2f4f3a;
-    color: #2f4f3a;
+    border: 1px solid #2F5D9F;
+    color: #2F5D9F;
 }
 
-/* 초록 버튼 */
+/* 파란 버튼 */
 .signup {
-    background-color: #2f4f3a;
-    border: 1px solid #2f4f3a;
+    background-color: #2F5D9F;
+    border: 1px solid #2F5D9F;
     color: #fff;
 }
 
 .logout {
-    background-color: #2f4f3a;
-    border: 1px solid #2f4f3a;
+    background-color: #2F5D9F;
+    border: 1px solid #2F5D9F;
     color: #fff;
 }
 
 .signup:hover,
 .logout:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 14px rgba(47, 79, 58, 0.18);
+    box-shadow: 0 6px 14px rgba(47, 93, 159, 0.18);
 }
 
 /* 프로필 버튼 */
 .profile {
     background-color: transparent;
-    border: 1px solid #2f4f3a;
-    color: #2f4f3a;
+    border: 1px solid #2F5D9F;
+    color: #2F5D9F;
     gap: 8px;
 }
 
@@ -306,6 +306,6 @@ watch(
 
 .signin:hover,
 .profile:hover {
-    background-color: #eef3f0;
+    background-color: #e8f1fa;
 }
 </style>

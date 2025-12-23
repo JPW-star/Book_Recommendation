@@ -23,12 +23,16 @@
             <!-- Mood Selection -->
             <div class="form-group">
                 <label class="form-label">분위기</label>
-                <div class="mood-grid">
-                    <button v-for="mood in moods" :key="mood" type="button"
+                <TransitionGroup name="mood-list" tag="div" class="mood-grid">
+                    <button v-for="mood in displayedMoods" :key="mood" type="button"
                         :class="['mood-btn', { active: formData.mood === mood }]" @click="formData.mood = mood">
                         {{ mood }}
                     </button>
-                </div>
+                </TransitionGroup>
+                <button type="button" :class="['show-more-btn', { active: showAllMoods }]" @click="toggleShowAllMoods">
+                    {{ showAllMoods ? '간단히 보기' : '더 보기' }}
+                    <span class="arrow">▼</span>
+                </button>
             </div>
             <!-- Difficulty Selection -->
             <div class="form-group">
@@ -61,10 +65,12 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import { useAIstore } from '@/stores/ai';
 
 const AIstore = useAIstore();
+
+const showAllMoods = ref(false);
 
 const moods = [
     "잔잔한",
@@ -88,6 +94,13 @@ const moods = [
     "로맨틱한"
 ];
 
+const displayedMoods = computed(() => {
+    return showAllMoods.value ? moods : moods.slice(0, 4);
+});
+
+const toggleShowAllMoods = () => {
+    showAllMoods.value = !showAllMoods.value;
+};
 
 const difficulties = [
     "가볍게 읽기",
@@ -211,6 +224,57 @@ h2 {
     background: #3498db;
     color: white;
     font-weight: 600;
+}
+
+.show-more-btn {
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    background: white;
+    color: #555;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.show-more-btn:hover {
+    border-color: #3498db;
+    background: #f8f9fa;
+    color: #3498db;
+}
+
+.show-more-btn .arrow {
+    font-size: 0.8rem;
+    transition: transform 0.3s;
+}
+
+.show-more-btn.active .arrow {
+    transform: rotate(180deg);
+}
+
+.mood-list-enter-active,
+.mood-list-leave-active {
+    transition: all 0.3s ease;
+}
+
+.mood-list-enter-from {
+    opacity: 0;
+    transform: scale(0.8) translateY(-10px);
+}
+
+.mood-list-leave-to {
+    opacity: 0;
+    transform: scale(0.8) translateY(-10px);
+}
+
+.mood-list-move {
+    transition: transform 0.4s ease;
 }
 
 .difficulty-options {

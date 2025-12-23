@@ -4,6 +4,9 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
+from google.oauth2 import id_token
+from google.auth.transport import requests
+import os
 
 User = get_user_model()
 
@@ -11,6 +14,7 @@ from .serializers import UserSerializer
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
 from dj_rest_auth.registration.views import SocialLoginView
+from rest_framework.authtoken.models import Token
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -52,3 +56,86 @@ class GoogleLogin(SocialLoginView):
     adapter_class = GoogleOAuth2Adapter
     callback_url = "http://localhost:5173/"
     client_class = OAuth2Client
+
+@api_view(['POST'])
+def google_login_code(request):
+    """
+    Authorization Code Flow를 위한 구글 로그인 엔드포인트
+    프론트엔드에서 받은 Authorization Code를 처리
+    """
+    code = request.data.get('code')
+    
+    if not code:
+        return Response(
+            {'error': 'Authorization code is required'}, 
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    try:
+        import requests as http_requests
+        from urllib.parse import urlencode
+        
+        # 1. Authorization Code를 Access Token으로 교환
+        token_url = 'https://oauth2.googleapis.com/token'
+        token_data = {
+            'code': code,
+            'client_id': os.getenv('GOOGLE_CLIENT_ID'),
+            'client_secret': os.getenv('GOOGLE_CLIENT_SECRET'),
+            'redirect_uri': 'http://localhost:5173',  # 프론트엔드 URL
+            'grant_type': 'authorization_code'
+        }
+        
+        token_response = http_requests.post(token_url, data=token_data)
+        token_json = token_response.json()
+        
+        if 'error' in token_json:
+            return Response(
+                {'error': token_json.get('error_description', 'Token exchange failed')},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        access_token = token_json.get('access_token')
+        id_token_str = token_json.get('id_token')
+        
+        # 2. ID Token에서 사용자 정보 추출
+        idinfo = id_token.verify_oauth2_token(
+            id_token_str, 
+            requests.Request(), 
+            os.getenv('GOOGLE_CLIENT_ID')
+        )
+        
+        email = idinfo.get('email')
+        name = idinfo.get('name', '')
+        
+        if not email:
+            return Response(
+                {'error': 'Email not found in Google account'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # 3. 사용자 생성 또는 조회
+        user, created = User.objects.get_or_create(
+            email=email,
+            defaults={
+                'username': email.split('@')[0],
+            }
+        )
+        
+        # 4. 토큰 생성
+        token, _ = Token.objects.get_or_create(user=user)
+        
+        return Response({
+            'key': token.key,
+            'user': {
+                'id': user.id,
+                'username': user.username,
+                'email': user.email,
+            }
+        })
+        
+    except Exception as e:
+        print(f"Google login error: {str(e)}")
+        return Response(
+            {'error': str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )

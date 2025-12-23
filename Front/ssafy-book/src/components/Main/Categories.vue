@@ -15,7 +15,6 @@
                         <span class="icon">📚</span>
                     </div>
                     <h3>{{ category.name }}</h3>
-                    <p class="shop-now">Shop Now</p>
                 </li>
             </ul>
         </div>

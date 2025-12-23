@@ -1,4 +1,3 @@
-
 import os
 import json
 import chromadb
@@ -125,7 +124,7 @@ def recommend_books(request):
         # LLM 호출
         print(f"[AI] 3. LLM 추론 시작...")
         chat_completion = client.chat.completions.create(
-            model="gpt-5-mini",
+            model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}

@@ -27,6 +27,7 @@ export const useAIstore = defineStore("ai", () => {
         Authorization: `Token ${accountStore.token}`,
       }
     }).then((res) => {
+      console.log(res.data)
       aiResponse.value = res.data
     }).catch((err) => {
       console.log(err.response.data)

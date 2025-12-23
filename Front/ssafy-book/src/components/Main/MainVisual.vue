@@ -46,6 +46,7 @@ const search = function () {
     max-width: 1440px;
     margin: 0 auto;
     padding: 60px 40px 40px;
+    height: 100vh;
 }
 
 .container-wide {

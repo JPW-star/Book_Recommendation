@@ -8,6 +8,7 @@ export const useThreadStore = defineStore("thread", () => {
   const threads = ref([]);
   const comments = ref([])
   const topThreads = ref([]);
+  const myThreads = ref([]);
   const BASE_URL = "http://127.0.0.1:8000/api/v1/threads";
   const router = useRouter();
   const accountStore = useAccountStore()
@@ -44,6 +45,20 @@ export const useThreadStore = defineStore("thread", () => {
     })
       .then((res) => {
         topThreads.value = res.data;
+      })
+      .catch((err) => console.log(err.response.data));
+  };
+
+  const getMyThreads = function(){
+    axios({
+      method: "get",
+      url: `${BASE_URL}/my/`,
+      headers: {
+        Authorization: `Token ${accountStore.token}`,
+      },
+    })
+      .then((res) => {
+        myThreads.value = res.data;
       })
       .catch((err) => console.log(err.response.data));
   };
@@ -113,6 +128,8 @@ export const useThreadStore = defineStore("thread", () => {
     createThread,
     createComment,
     getComments,
-    deleteComment
+    deleteComment,
+    getMyThreads,
+    myThreads
   };
 });

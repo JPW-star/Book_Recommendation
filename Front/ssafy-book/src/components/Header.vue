@@ -4,8 +4,7 @@
             <div class="left">
                 <h1 class="brand">
                     <RouterLink class="logo" :to="{ name: 'main' }">
-                        <span class="logo-mark" aria-hidden="true"></span>
-                        <span class="logo-text">Book the Garden</span>
+                        <img src="../assets/main-logo.svg" alt="ColumBooks">
                     </RouterLink>
                 </h1>
                 <nav>
@@ -99,7 +98,7 @@ watch(
     left: 0;
     z-index: 99;
     width: 100%;
-    background-color: rgba(255, 255, 255, 1);
+    background-color: rgba(255, 255, 255, 0.3);
     border-bottom: 1px solid rgba(229, 229, 229, 0);
     box-shadow: none;
     transition: background-color 200ms ease, border-bottom-color 200ms ease, box-shadow 200ms ease;
@@ -137,6 +136,11 @@ watch(
     gap: 10px;
     color: #2f4f3a;
     text-decoration: none;
+}
+
+.logo img {
+    height: 30px;
+    width: auto;
 }
 
 .logo-text {

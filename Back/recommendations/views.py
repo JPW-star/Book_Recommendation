@@ -55,10 +55,10 @@ def recommend_books(request):
         chroma_client = chromadb.PersistentClient(path=persist_directory)
         collection = chroma_client.get_or_create_collection(name="books_v1")
         
-        # Top 20 검색
+        # Top 50 검색
         search_results = collection.query(
             query_embeddings=[query_vector],
-            n_results=20
+            n_results=50
         )
         
         # 검색된 도서 ID 추출
@@ -84,15 +84,16 @@ def recommend_books(request):
 
         system_prompt = f"""
         너는 사려 깊은 'AI 북 큐레이터'야.
-        사용자의 [기분], [난이도], [선호 장르]를 고려하여, 아래 [후보 도서 목록] 중에서 가장 적절한 책 3권을 골라줘.
+        사용자의 [기분], [난이도], [선호 장르], [추가 요청]을 고려하여, 아래 [후보 도서 목록] 중에서 가장 적절한 책 3권을 골라줘.
         
         [후보 도서 목록]
         {candidate_context}
         
         [제약 사항]
         1. 반드시 [후보 도서 목록]에 있는 책 중에서만 골라야 해. (ID 기준)
-        2. 책의 실제 내용(제공된 '내용' 요약)에 기반하여 구체적인 추천 사유를 작성해줘.
-        3. 추천 사유는 한국어로, 따뜻하고 공감 가면서도 전문적인 어조로 작성해.
+        2. 사용자가 [추가 요청]에서 특정 작가를 요청했다면, 해당 작가의 책을 우선적으로 추천해야 해.
+        3. 책의 실제 내용(제공된 '내용' 요약)과 작가 정보를 기반하여 구체적인 추천 사유를 작성해줘.
+        4. 추천 사유는 한국어로, 따뜻하고 공감 가면서도 전문적인 어조로 작성해.
         
         [응답 형식]
         반드시 아래 JSON 형식으로만 응답해 (마크다운 코드블럭 금지):
@@ -124,7 +125,7 @@ def recommend_books(request):
         # LLM 호출
         print(f"[AI] 3. LLM 추론 시작...")
         chat_completion = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-5-mini",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}

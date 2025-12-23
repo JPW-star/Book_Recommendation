@@ -30,7 +30,11 @@
                     </button>
                 </TransitionGroup>
                 <button type="button" :class="['show-more-btn', { active: showAllMoods }]" @click="toggleShowAllMoods">
-                    {{ showAllMoods ? '간단히 보기' : '더 보기' }}
+                    <Transition name="text-fade" mode="out-in">
+                        <span :key="showAllMoods ? 'hide' : 'show'">
+                            {{ showAllMoods ? '간단히 보기' : '더 보기' }}
+                        </span>
+                    </Transition>
                     <span class="arrow">▼</span>
                 </button>
             </div>

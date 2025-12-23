@@ -76,4 +76,72 @@ const filteredThreads = computed(() => {
 
 </script>
 
-<style scoped></style>
+<style scoped>
+.thread {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+.thread-header {
+    margin-bottom: 40px;
+}
+
+.thread-header h2 {
+    font-size: 2rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 20px;
+}
+
+.nav-list {
+    display: flex;
+    gap: 30px;
+    list-style: none;
+    padding: 0;
+    margin: 20px 0;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.nav-item {
+    padding: 10px 5px;
+    font-size: 1rem;
+    font-weight: 500;
+    color: #6b7280;
+    cursor: pointer;
+    transition: all 0.3s;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+}
+
+.nav-item:hover {
+    color: #5b6fef;
+    border-bottom-color: #5b6fef;
+}
+
+.thread-header button {
+    padding: 10px 20px;
+    background: #5b6fef;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.thread-header button:hover {
+    background: #4a5dd8;
+}
+
+.thread-list {
+    margin-top: 30px;
+}
+
+.thread > p {
+    text-align: center;
+    color: #9ca3af;
+    font-size: 1.1rem;
+    margin-top: 60px;
+}
+</style>

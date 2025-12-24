@@ -28,7 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'is_following', 'threads', 'comments', 'liked_books', 'liked_threads')
+        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'is_following', 'threads', 'comments', 'liked_books', 'liked_threads', 'reputation', 'rank')
         extra_kwargs = {
             'password': {'write_only': True},
             'username': {'required': False},

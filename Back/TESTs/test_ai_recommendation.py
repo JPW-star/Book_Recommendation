@@ -6,7 +6,7 @@ import django
 
 # Django 환경 설정
 # 현재 디렉토리(Back)를 sys.path에 추가하여 book_system 패키지를 찾을 수 있게 함
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'book_system.settings')
 django.setup()
 
@@ -32,51 +32,54 @@ def run_tests():
 
     # 2. 테스트 케이스 정의
     test_cases = [
-        # Normal Cases
+        # [Test 1] 극단적 단답형 - 재미 추구
         {
-            "name": "Case 1: 소설/감동 (Normal)",
+            "name": "Case 1: 소설 (킬링타임)",
             "data": {
                 "genre": "소설",
-                "mood": "감동적인",
-                "difficulty": "중간",
-                "extra_request": "삶의 의미를 다시 생각하게 하는 따뜻한 이야기 추천해줘."
+                "mood": "유머러스한",
+                "difficulty": "쉬움",
+                "extra_request": "킬링타임용"
             }
         },
+        # [Test 2] 극단적 단답형 - 욕망 표출
         {
-            "name": "Case 2: 경제/경영 (Normal)",
+            "name": "Case 2: 경제/경영 (부자)",
             "data": {
                 "genre": "경제/경영",
-                "mood": "분석적인",
-                "difficulty": "어려움",
-                "extra_request": "주식 투자의 기초부터 심화까지 다루는 정석적인 책."
-            }
-        },
-        {
-            "name": "Case 3: 자기계발 (Normal)",
-            "data": {
-                "genre": "자기계발",
-                "mood": "동기부여",
+                "mood": "희망찬",
                 "difficulty": "쉬움",
-                "extra_request": "게으름을 극복하고 바로 실천하게 만드는 책."
+                "extra_request": "부자 되는 법"
             }
         },
-        # Edge Cases
+        # [Test 3] 극단적 단답형 - 감정 호소
         {
-            "name": "Case 4: SF/로맨스 + 모호한 요구 (Edge)",
+            "name": "Case 3: 시/에세이 (힘듦)",
             "data": {
-                "genre": "SF",
-                "mood": "로맨틱한",
+                "genre": "시/에세이",
+                "mood": "잔잔한",
+                "difficulty": "쉬움",
+                "extra_request": "힘들어"
+            }
+        },
+        # [Test 4] 극단적 단답형 - 지적 허영
+        {
+            "name": "Case 4: 인문/사회/역사 (지식)",
+            "data": {
+                "genre": "인문/사회/역사",
+                "mood": "지적인",
                 "difficulty": "중간",
-                "extra_request": "우주를 배경으로 사랑하는데 너무 슬프지 않은 거."
+                "extra_request": "지적 대화"
             }
         },
+        # [Test 5] 극단적 단답형 - 로맨스
         {
-            "name": "Case 5: 상충되는 요구 (Edge)",
+            "name": "Case 5: 소설 (로맨스)",
             "data": {
-                "genre": "공포",
-                "mood": "유머러스한",
-                "difficulty": "상관없음",
-                "extra_request": "무서운데 웃긴 책. 귀신 나오는데 배꼽 잡는 거 있어?"
+                "genre": "소설",
+                "mood": "로맨틱한",
+                "difficulty": "쉬움",
+                "extra_request": "설레는 거"
             }
         }
     ]
@@ -99,8 +102,24 @@ def run_tests():
                     results = response.json()
                     f.write(f"Status: Success (200)\n")
                     f.write(f"Count: {len(results)}\n")
+                    
+                    # 1. Query Expansion Check
+                    expanded_query = response.headers.get('X-Expanded-Query')
+                    if expanded_query:
+                        from urllib.parse import unquote
+                        decoded_query = unquote(expanded_query)
+                        f.write(f"[Query Expansion Detected]\n")
+                        f.write(f"{decoded_query}\n\n")
+                    else:
+                        f.write(f"[No Query Expansion]\n\n")
+
+                    # 2. Result Validation
                     for i, book in enumerate(results):
+                        category_valid = (book.get('category_name') == case['data']['genre'])
+                        valid_mark = "✅" if category_valid else "❌ (Category Mismatch)"
+                        
                         f.write(f"  {i+1}. {book.get('title')} (ID: {book.get('id')})\n")
+                        f.write(f"     Category: {book.get('category_name')} {valid_mark}\n")
                         f.write(f"     Reason: {book.get('recommend_reason')}\n")
                 else:
                     f.write(f"Status: Failed ({response.status_code})\n")

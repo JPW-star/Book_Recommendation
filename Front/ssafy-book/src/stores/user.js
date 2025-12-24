@@ -8,12 +8,8 @@ export const useUserStore = defineStore("user", () => {
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
   const accountStore = useAccountStore()
   const router = useRouter();
-  const followings = ref([]);
   const user = ref(null);
 
-  const getFollowings = function () {
-    axios({});
-  };
 
   const getUser = function(){
     const headers = {}
@@ -26,6 +22,7 @@ export const useUserStore = defineStore("user", () => {
         url: `http://127.0.0.1:8000/dj-rest-auth/user/`,
         headers,
     }).then(res => {
+      console.log(res.data)
       user.value= res.data
     }).catch(err => {
       console.log(err.response.data)
@@ -58,7 +55,7 @@ export const useUserStore = defineStore("user", () => {
       router.push({name: 'signin'})
       return
     }
-    
+
     axios({
       method: 'post',
       url: `${BASE_URL}/${thread.id}/likes/`,

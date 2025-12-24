@@ -11,7 +11,7 @@ class BookListSerializer(serializers.ModelSerializer):
     is_liked = serializers.SerializerMethodField()
     like_count = serializers.IntegerField(source='like_users.count', read_only=True)
     cover = serializers.SerializerMethodField()
-
+    
     class Meta:
         model = Book
         fields = '__all__'

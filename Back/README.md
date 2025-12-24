@@ -24,7 +24,8 @@
 | | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
 | | **인기 게시글 상위 5** | `GET` | `/api/v1/threads/top/` | 누구나 |
 | | **내가 작성한 스레드** | `GET` | `/api/v1/threads/my/` | 로그인 필수 |
-| **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 누구나 |
+| | **팔로잉 피드** | `GET` | `/api/v1/threads/following/` | 로그인 필수 |
+| **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 로그인 필수 |
 
 ---
 
@@ -208,7 +209,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ```
 
 **Response (200 OK):**
-- 기존 `Book` 데이터에 `recommend_reason` 필드가 추가되어 반환됩니다.
+- 기존 `Book` 데이터에 `recommend_reason`과 `category_name` 필드가 추가되어 반환됩니다.
 ```json
 [
     {
@@ -216,7 +217,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
         "title": "어린 왕자",
         "author": "생텍쥐페리",
         "cover": "...",
-        "recommend_reason": "순수한 동심으로 돌아가 지친 마음을 위로받을 수 있는 최고의 힐링 도서입니다."
+        "recommend_reason": "순수한 동심으로 돌아가 지친 마음을 위로받을 수 있는 최고의 힐링 도서입니다.",
+        "category_name": "소설"
     },
     ... (최대 3권)
 ]

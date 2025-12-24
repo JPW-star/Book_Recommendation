@@ -137,7 +137,12 @@ const submitForm = () => {
     }
 
     AIstore.submitAIRequest({ ...formData });
-
+    
+    // 페이지 맨 위로 스크롤
+    window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+    });
 };
 
 const resetForm = () => {

@@ -72,8 +72,7 @@ def comment_list_create(request, thread_pk):
         return Response(serializer.data)
     
     elif request.method == 'POST':
-        if not request.user.is_authenticated:
-            return Response({'detail': 'Authentication credentials were not provided.'}, status=status.HTTP_401_UNAUTHORIZED)
+        # Decorator handles authentication check
         serializer = CommentSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save(thread=thread, user=request.user)
@@ -103,4 +102,19 @@ def my_threads(request):
                             .only('id', 'title', 'created_at') \
                             .order_by('-created_at')
     serializer = ThreadSimpleSerializer(threads, many=True)
+    return Response(serializer.data)
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def following_threads(request):
+    # 1. 내가 팔로우하는 유저들 조회
+    following_users = request.user.followings.all()
+    
+    # 2. 그 유저들이 쓴 글만 필터링 (최신순)
+    threads = Thread.objects.filter(
+        user__in=following_users
+    ).order_by("-created_at")
+    
+    # 3. 목록용 시리얼라이저 사용
+    serializer = ThreadListSerializer(threads, many=True, context={'request': request})
     return Response(serializer.data)

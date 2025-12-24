@@ -56,7 +56,7 @@
                     추가 요청사항
                     <span class="optional">(선택사항)</span>
                 </label>
-                <textarea v-model="formData.extra_request" class="form-textarea"
+                <textarea v-model.trim="formData.extra_request" class="form-textarea"
                     placeholder="특별히 원하시는 내용이 있다면 입력해주세요..." rows="4"></textarea>
             </div>
             <!-- Submit Button -->

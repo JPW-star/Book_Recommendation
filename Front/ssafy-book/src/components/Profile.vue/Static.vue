@@ -23,28 +23,14 @@
             </div>
         </div>
 
-        <div v-if="selectedDate" class="thread-list-section">
-            <h3>{{ selectedDate }} 작성한 스레드</h3>
-            <div v-if="filteredThreads.length > 0" class="thread-list">
-                <div v-for="thread in filteredThreads" :key="thread.id" class="thread-item">
-                    <h4>{{ thread.title }}</h4>
-                    <p class="thread-content">{{ thread.content }}</p>
-                    <div class="thread-meta">
-                        <span class="thread-book" v-if="thread.book">📚 {{ thread.book.title }}</span>
-                    </div>
-                </div>
-            </div>
-            <div v-else class="no-threads">
-                해당 날짜에 작성한 스레드가 없습니다.
-            </div>
-        </div>
-        <div v-else class="thread-list-section">여기에 스레드 목록이 보여집니다.</div>
+        <Thread :selectedDate="selectedDate" />
     </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useThreadStore } from '@/stores/thread';
+import Thread from './Thread.vue';
 
 const threadStore = useThreadStore();
 
@@ -119,76 +105,78 @@ const selectDate = (date) => {
     if (date.isEmpty) return;
     selectedDate.value = date.dateStr;
 };
-
-const filteredThreads = computed(() => {
-    if (!selectedDate.value) return [];
-    return threadStore.myThreads.filter(thread =>
-        thread.created_at && thread.created_at.startsWith(selectedDate.value)
-    );
-});
 </script>
 
 <style scoped>
 .static-container {
-    padding: 20px;
-    max-width: 1200px;
-    margin: 0 auto;
+    width: 100%;
 }
 
 h1 {
-    margin-bottom: 30px;
-    color: #333;
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin: 0 0 30px 0;
+    text-align: center;
 }
 
 .calendar-section {
     background: white;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
     margin-bottom: 30px;
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 .calendar-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 25px;
 }
 
 .calendar-header h2 {
     margin: 0;
-    color: #2c3e50;
-    font-size: 1.5rem;
+    color: #1a1a1a;
+    font-size: 1.3rem;
+    font-weight: 600;
 }
 
 .nav-btn {
-    background: #3498db;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
     border: none;
-    padding: 8px 16px;
-    border-radius: 6px;
+    padding: 8px 20px;
+    border-radius: 10px;
     cursor: pointer;
     font-size: 1rem;
-    transition: background 0.3s;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
 }
 
 .nav-btn:hover {
-    background: #2980b9;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
 }
 
 .calendar {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 8px;
+    gap: 6px;
 }
 
 .weekday {
     text-align: center;
-    padding: 12px;
-    font-weight: bold;
-    color: #7f8c8d;
-    background: #ecf0f1;
-    border-radius: 6px;
+    padding: 8px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #667eea;
+    background: #f8f9ff;
+    border-radius: 8px;
 }
 
 .date-cell {
@@ -198,144 +186,195 @@ h1 {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 2px solid #ecf0f1;
-    border-radius: 8px;
+    border: 1.5px solid #e9ecef;
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.3s;
+    transition: all 0.2s ease;
     background: white;
+    min-height: 50px;
 }
 
 .date-cell.empty {
     border: none;
     cursor: default;
+    background: transparent;
 }
 
 .date-cell:not(.empty):hover {
-    border-color: #3498db;
-    transform: scale(1.05);
+    border-color: #667eea;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
 }
 
 .date-cell.today {
-    background: #e8f4fd;
-    border-color: #3498db;
+    background: linear-gradient(135deg, #e8f4fd 0%, #d4e9ff 100%);
+    border-color: #667eea;
+    font-weight: 700;
 }
 
 .date-cell.has-thread {
-    background: #fff9e6;
-    border-color: #f39c12;
+    background: linear-gradient(135deg, #fff9e6 0%, #ffe9b3 100%);
+    border-color: #ffc107;
 }
 
 .date-cell.selected {
-    background: #3498db;
-    border-color: #2980b9;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-color: #667eea;
     color: white;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
 }
 
 .date-number {
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     font-weight: 600;
 }
 
 .thread-badge {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    background: #e74c3c;
+    top: 3px;
+    right: 3px;
+    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
     color: white;
-    font-size: 0.7rem;
-    padding: 2px 6px;
-    border-radius: 10px;
-    font-weight: bold;
+    font-size: 0.65rem;
+    padding: 2px 5px;
+    border-radius: 8px;
+    font-weight: 700;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
 .date-cell.selected .thread-badge {
     background: white;
-    color: #3498db;
+    color: #667eea;
 }
 
 .thread-list-section {
     background: white;
-    border-radius: 12px;
-    padding: 20px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
 .thread-list-section h3 {
     margin-top: 0;
-    margin-bottom: 20px;
-    color: #2c3e50;
-    border-bottom: 2px solid #3498db;
-    padding-bottom: 10px;
+    margin-bottom: 25px;
+    color: #1a1a1a;
+    font-size: 1.4rem;
+    font-weight: 700;
+    padding-bottom: 15px;
+    border-bottom: 3px solid transparent;
+    background: linear-gradient(to right, #667eea 0%, #764ba2 100%) left bottom no-repeat;
+    background-size: 100px 3px;
 }
 
 .thread-list {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 20px;
 }
 
 .thread-item {
-    padding: 15px;
-    border: 1px solid #e0e0e0;
-    border-radius: 8px;
-    transition: all 0.3s;
+    padding: 20px;
+    border: 2px solid #f0f0f0;
+    border-radius: 16px;
+    transition: all 0.3s ease;
+    background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
 }
 
 .thread-item:hover {
-    border-color: #3498db;
-    box-shadow: 0 2px 8px rgba(52, 152, 219, 0.2);
+    border-color: #667eea;
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.15);
+    transform: translateY(-2px);
 }
 
 .thread-item h4 {
-    margin: 0 0 10px 0;
-    color: #2c3e50;
-    font-size: 1.1rem;
+    margin: 0 0 12px 0;
+    color: #1a1a1a;
+    font-size: 1.2rem;
+    font-weight: 600;
 }
 
 .thread-content {
     color: #555;
-    margin: 10px 0;
-    line-height: 1.6;
+    margin: 12px 0;
+    line-height: 1.7;
+    font-size: 0.95rem;
 }
 
 .thread-meta {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #f0f0f0;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #e9ecef;
     font-size: 0.9rem;
 }
 
 .thread-book {
-    color: #3498db;
-    font-weight: 500;
+    color: #667eea;
+    font-weight: 600;
 }
 
 .thread-time {
-    color: #95a5a6;
+    color: #999;
 }
 
 .no-threads {
     text-align: center;
-    padding: 40px;
-    color: #95a5a6;
+    padding: 60px 20px;
+    color: #aaa;
     font-size: 1.1rem;
 }
 
 @media (max-width: 768px) {
+    .calendar-section {
+        padding: 20px;
+        max-width: 100%;
+    }
+
+    .calendar-header h2 {
+        font-size: 1.1rem;
+    }
+
+    .nav-btn {
+        padding: 6px 14px;
+        font-size: 0.9rem;
+    }
+
     .calendar {
         gap: 4px;
     }
 
+    .weekday {
+        padding: 6px;
+        font-size: 0.75rem;
+    }
+
+    .date-cell {
+        min-height: 40px;
+    }
+
     .date-number {
-        font-size: 0.9rem;
+        font-size: 0.85rem;
     }
 
     .thread-badge {
         font-size: 0.6rem;
         padding: 1px 4px;
+        top: 2px;
+        right: 2px;
+    }
+
+    .thread-list-section {
+        padding: 20px;
+    }
+
+    .thread-item {
+        padding: 16px;
+    }
+
+    h1 {
+        font-size: 1.6rem;
     }
 }
 </style>

@@ -20,7 +20,7 @@
 import ThreadList from '@/components/Thread/ThreadList.vue';
 import { useThreadStore } from '@/stores/thread';
 import { useUserStore } from '@/stores/user';
-import { onMounted, computed, ref } from 'vue';
+import { onMounted, computed, ref, watch } from 'vue';
 import { useAccountStore } from '@/stores/accounts';
 import router from '@/router';
 
@@ -34,6 +34,7 @@ onMounted(() => {
         userStore.getUser()
     }
     threadStore.getThreads()
+    threadStore.getFollowersThreads()
 })
 
 const showThreads = function (type) {
@@ -46,43 +47,26 @@ const filteredThreads = computed(() => {
     }
 
     if (currentType.value === 'followers') {
-        if (!userStore.user) {
-            window.alert('로그인이 필요합니다.')
-            return router.push({ name: 'signin' })
-        }
-
-        return threadStore.threads.filter((thread) => {
-            return thread.user === userStore.user
-            const userId = thread.user.id
-            const username = thread.user.username
-            return
-        })
-
-        const me = userStore.user
-        if (!me) return []
-
-        // followings may be an array of user ids or array of user objects/usernames
-        const followings = me.followings || []
-
-        // normalize to set of ids and usernames for flexible matching
-        const followingIds = new Set()
-        const followingUsernames = new Set()
-
-        followings.forEach((f) => {
-            if (typeof f === 'number') followingIds.add(f)
-            else if (typeof f === 'string') followingUsernames.add(f)
-            else if (f && typeof f === 'object') {
-                if (f.id) followingIds.add(f.id)
-                if (f.username) followingUsernames.add(f.username)
-            }
-        })
-
-        return threadStore.threads.filter((t) => {
-            const uid = t.user?.id
-            const uname = t.user?.username
-            return (uid && followingIds.has(uid)) || (uname && followingUsernames.has(uname))
-        })
+        return threadStore.followersThreads
     }
+
+    return []
+})
+
+// followers 탭 선택 시 로그인 체크 및 데이터 로딩
+watch(currentType, (type) => {
+    if (type !== 'followers') return
+
+    if (!accountStore.isLogin) {
+        alert('팔로우 스레드는 로그인 후 이용 가능합니다.')
+        currentType.value = 'all'  // all로 되돌림
+        router.push({ name: 'signin' })
+        return
+    }
+
+    threadStore.getFollowersThreads()
+
+    console.log(filteredThreads.value)
 })
 
 </script>

@@ -1,7 +1,7 @@
 <template>
     <div class="comment-form">
         <form @submit.prevent="createComment">
-            <textarea id="" v-model="content" placeholder="Enter Comment..."></textarea>
+            <textarea id="" v-model.trim="content" placeholder="Enter Comment..."></textarea>
             <input type="submit" value="submit">
         </form>
     </div>
@@ -30,6 +30,11 @@ onMounted(() => {
 const createComment = function () {
     if (!userStore.user) {
         window.alert('로그인이 필요합니다.')
+        return
+    }
+
+    if (content.value.trim() === "") {
+        window.alert('댓글 내용을 입력해주세요.')
         return
     }
     const payload = {

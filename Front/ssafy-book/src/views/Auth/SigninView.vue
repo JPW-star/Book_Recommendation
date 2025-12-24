@@ -6,8 +6,8 @@
                 <p class="subtitle">다시 돌아오신 것을 환영합니다. 책 여정을 이어가세요.</p>
 
                 <form @submit.prevent="signIn" class="signin-form">
-                    <input type="text" placeholder="Username" v-model="username" class="input-field">
-                    <input type="password" placeholder="Password" v-model="password" class="input-field">
+                    <input type="text" placeholder="Username" v-model.trim="username" class="input-field">
+                    <input type="password" placeholder="Password" v-model.trim="password" class="input-field">
                     <RouterLink :to="{ name: 'main' }" class="forgot-password">Forgot Password?</RouterLink>
                     <button type="submit" class="login-button">Login</button>
                 </form>

@@ -23,18 +23,19 @@
                 <form @submit.prevent="createThread" class="thread-form">
                     <div class="form-group">
                         <label for="thread-title">제목</label>
-                        <input type="text" v-model="title" id="thread-title" placeholder="독서 기록 제목을 입력하세요" required>
+                        <input type="text" v-model.trim="title" id="thread-title" placeholder="독서 기록 제목을 입력하세요"
+                            required>
                     </div>
 
                     <div class="form-group">
                         <label for="thread-content">내용</label>
-                        <textarea id="thread-content" v-model="content" placeholder="책을 읽고 느낀 점을 자유롭게 작성해주세요" rows="10"
-                            required></textarea>
+                        <textarea id="thread-content" v-model.trim="content" placeholder="책을 읽고 느낀 점을 자유롭게 작성해주세요"
+                            rows="10" required></textarea>
                     </div>
 
                     <div class="form-group">
                         <label for="thread-date">독서 완료일</label>
-                        <input type="date" v-model="readDate" id="thread-date" required>
+                        <input type="date" v-model.trim="readDate" id="thread-date" required>
                     </div>
 
                     <button type="submit" class="submit-btn">

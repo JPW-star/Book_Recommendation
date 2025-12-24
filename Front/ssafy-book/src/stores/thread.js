@@ -68,12 +68,12 @@ export const useThreadStore = defineStore("thread", () => {
   const getFollowersThreads = function(){
     axios({
       method: 'get',
-      url: `${BASE_URL}/followers/`,
+      url: `${BASE_URL}/following/`,
       headers: {
         Authorization: `Token ${accountStore.token}`,
       }
     }).then((res) => {
-      console.log(res.data)
+      followersThreads.value = res.data;
     }).catch(err => console.log(err.response.data))
   }
 
@@ -136,6 +136,7 @@ export const useThreadStore = defineStore("thread", () => {
     threads,
     comments,
     topThreads,
+    followersThreads,
     BASE_URL,
     getThreads,
     getTopThreads,
@@ -144,6 +145,7 @@ export const useThreadStore = defineStore("thread", () => {
     getComments,
     deleteComment,
     getMyThreads,
-    myThreads
+    myThreads,
+    getFollowersThreads
   };
 });

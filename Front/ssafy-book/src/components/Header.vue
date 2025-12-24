@@ -16,7 +16,7 @@
             </div>
             <div class="right">
                 <form class="search-form" @submit.prevent="search">
-                    <input type="text" placeholder="Search" class="search-box" v-model="searchText">
+                    <input type="text" placeholder="Search" class="search-box" v-model.trim="searchText">
                     <button type="submit" class="search-button" aria-label="Search">
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                             <path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.71.71l.27.28v.78l5 4.99L20.49 19zM10.5 14a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
@@ -73,6 +73,10 @@ const logOut = function () {
 }
 
 const search = function () {
+    if (searchText.value.trim() === '') {
+        window.alert('검색어를 입력해주세요.')
+        return
+    }
     router.push({ name: 'search', query: { target: searchText.value } })
     searchText.value = ''
 }

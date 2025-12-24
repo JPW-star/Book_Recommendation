@@ -12,6 +12,8 @@ import ThreadDetailView from "@/views/Thread/ThreadDetailView.vue";
 import ThreadMainView from "@/views/Thread/ThreadMainView.vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { useAccountStore } from "@/stores/accounts.js";
+import UpdateAccountView from "@/views/Auth/UpdateAccountView.vue";
+import DeleteAccountView from "@/views/Auth/DeleteAccountView.vue";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -45,6 +47,16 @@ const router = createRouter({
       path: "/signin",
       name: "signin",
       component: SigninView,
+    },
+    {
+      path: "/update/account/:name",
+      name: "updateAccount",
+      component: UpdateAccountView,
+    },
+    {
+      path: "/delete/account/:name",
+      name: "deleteAccount",
+      component: DeleteAccountView,
     },
     {
       path: "/thread",

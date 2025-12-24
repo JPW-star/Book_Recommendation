@@ -34,4 +34,57 @@ onMounted(() => {
 
 </script>
 
-<style scoped></style>
+<style scoped>
+.user-card {
+    background: white;
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    text-align: center;
+}
+
+.user-card h2 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin: 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.user-card p {
+    font-size: 1rem;
+    color: #666;
+    margin: 5px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.user-card p:before {
+    content: '•';
+    color: #667eea;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+@media (max-width: 768px) {
+    .user-card {
+        padding: 30px 20px;
+    }
+
+    .user-card h2 {
+        font-size: 1.6rem;
+    }
+
+    .user-card p {
+        font-size: 0.9rem;
+    }
+}
+</style>

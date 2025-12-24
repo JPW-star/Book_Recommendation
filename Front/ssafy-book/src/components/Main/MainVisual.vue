@@ -8,7 +8,7 @@
 
                 <div class="search-section">
                     <form @submit.prevent="search">
-                        <input type="text" placeholder="Search..." class="search-box" v-model="searchText">
+                        <input type="text" placeholder="Search..." class="search-box" v-model.trim="searchText">
                         <button type="submit" class="submit-button" aria-label="Search"></button>
                     </form>
                     <RouterLink :to="{ name: 'ai' }" class="ai-btn">

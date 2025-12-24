@@ -1,18 +1,20 @@
 <template>
-    <div>
-        <div v-if="profileUser">
-            <User :username="profileUser" />
+    <div class="profile-view">
+        <div class="profile-container">
+            <div v-if="profileUser" class="user-section">
+                <User :username="profileUser" />
+                <div class="btns">
+                    <RouterLink :to="{ name: 'updateAccount', params: { name: profileUser } }">회원정보 수정</RouterLink>
+                    <RouterLink :to="{ name: 'deleteAccount', params: { name: profileUser } }">회원탈퇴</RouterLink>
+                </div>
+            </div>
+
+            <div class="content-section">
+                <div v-if="userStore.user && userStore.user.username === profileUser">
+                    <Static />
+                </div>
+            </div>
         </div>
-
-        <div v-if="userStore.user && userStore.user.username === profileUser">
-            <Static />
-        </div>
-
-        <div v-else>
-            <Thread :username="profileUser" />
-        </div>
-
-
     </div>
 </template>
 
@@ -55,4 +57,29 @@ const profileUser = computed(() => {
 })
 </script>
 
-<style scoped></style>
+<style scoped>
+.profile-view {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
+    padding: 40px 20px;
+}
+
+.profile-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.user-section {
+    margin-bottom: 30px;
+}
+
+.content-section {
+    width: 100%;
+}
+
+@media (max-width: 768px) {
+    .profile-view {
+        padding: 20px 10px;
+    }
+}
+</style>

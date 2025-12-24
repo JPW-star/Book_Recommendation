@@ -197,7 +197,32 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 4. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
+## 4. 랭킹 시스템 (Ranking System) - 🏆 NEW
+사용자의 활동(글/댓글 작성, 출석)을 **Reputation Point (명성 점수)**로 환산하여, **씨앗(Seed)**에서 **만개한 꽃(Blossom)**으로 성장시키는 게이미피케이션 시스템입니다.
+
+### 🏅 등급 체계 (Ranks)
+총 5단계의 등급이 존재하며, 누적 포인트에 따라 자동 승급됩니다.
+
+| 코드 | 랭크 이름 | 필요 포인트 (Threshold) | 비고 |
+| :--- | :--- | :--- | :--- |
+| `R1` | **씨앗 (Seed)** | 0 ~ 49 pts | 기본 등급 |
+| `R2` | **새싹 (Sprout)** | 50 ~ 199 pts | |
+| `R3` | **잎새 (Leaf)** | 200 ~ 499 pts | |
+| `R4` | **꽃봉오리 (Bud)** | 500 ~ 999 pts | |
+| `R5` | **꽃 (Blossom)** | 1000+ pts | 최고 등급 |
+
+### 💎 포인트 획득 규칙 (Scoring)
+서버 내부 로직(`Signal`)에 의해 자동으로 지급되며, 클라이언트가 임의로 수정할 수 없습니다.
+
+| 활동 (Action) | 포인트 | 조건 |
+| :--- | :--- | :--- |
+| **스레드 작성** | `+10` | 글 작성(`Thread`) 성공 시 |
+| **댓글 작성** | `+3` | 댓글(`Comment`) 작성 성공 시 |
+| **일일 출석** | `+5` | 매일 00:00 이후 최초 로그인 시 |
+
+---
+
+## 5. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
 
 **기능**: 사용자의 취향(장르, 분위기, 난이도 등)을 분석하여 **DB 내 도서 중** 최적의 책을 추천합니다.
 **Vector Search(RAG) + LLM(Generator)** 하이브리드 방식을 적용하여 환각(Hallucination) 없이 DB에 실제로 존재하는 도서만 정확하게 추천합니다.
@@ -235,7 +260,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 5. 기술 스택 (Tech Stack)
+## 6. 기술 스택 (Tech Stack)
 
 ### Backend Framework
 - **Django 5.2**: 웹 애플리케이션의 핵심 로직과 ORM을 담당합니다.
@@ -252,7 +277,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 6. 개발 환경 설정 (Setup & Commands)
+## 7. 개발 환경 설정 (Setup & Commands)
 
 ### 초기 데이터 설정 (Data Setup)
 서버 실행 전, 도서 데이터와 벡터 임베딩을 초기화해야 AI 기능이 정상 동작합니다.

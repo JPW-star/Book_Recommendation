@@ -8,7 +8,7 @@ from threads.serializers import ThreadSimpleSerializer
 User = get_user_model()
 
 class CustomRegisterSerializer(RegisterSerializer):
-    email = serializers.EmailField(required=False)
+    email = serializers.EmailField(required=True)
 
     def __init__(self, *args, **kwargs):
         print("Using CustomRegisterSerializer")

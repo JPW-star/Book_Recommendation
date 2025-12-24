@@ -36,12 +36,15 @@ import { onMounted } from 'vue';
 import Prompt from '@/components/ai/Prompt.vue';
 import Result from '@/components/ai/Result.vue';
 import { useAIstore } from '@/stores/ai';
+import { onBeforeRouteLeave } from 'vue-router';
 
 const AIstore = useAIstore();
 
 onMounted(() => {
     AIstore.resetResults();
 });
+
+
 </script>
 
 <style scoped>

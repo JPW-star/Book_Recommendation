@@ -29,16 +29,22 @@ const { thread } = defineProps({
 })
 
 onMounted(() => {
-    userStore.getUser()
+    if (accountStore.isLogin && accountStore.token) {
+        userStore.getUser()
+    }
 })
 
 const fetchProfile = function (username) {
+    const headers = {}
+
+    if (accountStore.isLogin && accountStore.token) {
+        headers.Authorization = `Token ${accountStore.token}`
+    }
+
     axios({
         method: 'get',
         url: `http://127.0.0.1:8000/api/v1/accounts/profile/${username}/`,
-        headers: {
-            Authorization: `Token ${accountStore.token}`,
-        },
+        headers,
     }).then((res) => {
         isFollowing.value = res.data.is_following
     }).catch((err) => {
@@ -59,6 +65,16 @@ watch(
 
 
 const follow = function (userId, username) {
+    if (!accountStore.isLogin || !accountStore.token) {
+        window.alert('로그인이 필요합니다.')
+        return
+    }
+
+    if (userStore.user.username === username) {
+        window.alert('자기 자신은 팔로우할 수 없습니다.')
+        return
+    }
+
     axios({
         method: 'post',
         url: `http://127.0.0.1:8000/api/v1/accounts/${userId}/follow/`,
@@ -73,4 +89,63 @@ const follow = function (userId, username) {
 }
 </script>
 
-<style scoped></style>
+<style scoped>
+.user-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+}
+
+.user-box h1 {
+    display: none;
+}
+
+.user-name {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+}
+
+.user-img {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background-color: #e8f5e9;
+    border: 3px solid #43a047;
+}
+
+button {
+    padding: 0.5rem 1.2rem;
+    background-color: #43a047;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background-color 0.2s;
+}
+
+button:hover {
+    background-color: #2e7d32;
+}
+
+a {
+    padding: 0.5rem 1.2rem;
+    background-color: #f5f5f5;
+    color: #43a047;
+    border: 1px solid #43a047;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+a:hover {
+    background-color: #43a047;
+    color: white;
+}
+</style>

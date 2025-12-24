@@ -21,14 +21,19 @@ import ThreadList from '@/components/Thread/ThreadList.vue';
 import { useThreadStore } from '@/stores/thread';
 import { useUserStore } from '@/stores/user';
 import { onMounted, computed, ref } from 'vue';
+import { useAccountStore } from '@/stores/accounts';
+import router from '@/router';
 
+const accountStore = useAccountStore()
 const threadStore = useThreadStore()
 const userStore = useUserStore()
 const currentType = ref('all')
 
 onMounted(() => {
+    if (accountStore.isLogin && accountStore.token) {
+        userStore.getUser()
+    }
     threadStore.getThreads()
-    userStore.getUser()
 })
 
 const showThreads = function (type) {
@@ -41,7 +46,13 @@ const filteredThreads = computed(() => {
     }
 
     if (currentType.value === 'followers') {
+        if (!userStore.user) {
+            window.alert('로그인이 필요합니다.')
+            return router.push({ name: 'signin' })
+        }
+
         return threadStore.threads.filter((thread) => {
+            return thread.user === userStore.user
             const userId = thread.user.id
             const username = thread.user.username
             return
@@ -138,7 +149,7 @@ const filteredThreads = computed(() => {
     margin-top: 30px;
 }
 
-.thread > p {
+.thread>p {
     text-align: center;
     color: #9ca3af;
     font-size: 1.1rem;

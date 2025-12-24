@@ -1,27 +1,6 @@
 <template>
     <div class="static-container">
-        <h1>통계</h1>
-
-        <div class="calendar-section">
-            <div class="calendar-header">
-                <button @click="prevMonth" class="nav-btn">◀</button>
-                <h2>{{ currentYear }}년 {{ currentMonth + 1 }}월</h2>
-                <button @click="nextMonth" class="nav-btn">▶</button>
-            </div>
-
-            <div class="calendar">
-                <div class="weekday" v-for="day in weekdays" :key="day">{{ day }}</div>
-                <div v-for="date in calendarDates" :key="date.key" :class="['date-cell', {
-                    'empty': date.isEmpty,
-                    'today': date.isToday,
-                    'has-thread': date.threadCount > 0,
-                    'selected': date.isSelected
-                }]" @click="selectDate(date)">
-                    <span class="date-number">{{ date.day }}</span>
-                    <span v-if="date.threadCount > 0" class="thread-badge">{{ date.threadCount }}</span>
-                </div>
-            </div>
-        </div>
+        <h1>{{ user }}</h1>
 
         <div v-if="selectedDate" class="thread-list-section">
             <h3>{{ selectedDate }} 작성한 스레드</h3>
@@ -52,6 +31,10 @@ const currentYear = ref(new Date().getFullYear());
 const currentMonth = ref(new Date().getMonth());
 const selectedDate = ref(null);
 const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+
+const { user } = defineProps({
+    user: Object
+});
 
 onMounted(() => {
     threadStore.getMyThreads();

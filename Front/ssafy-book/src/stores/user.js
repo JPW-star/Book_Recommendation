@@ -2,10 +2,12 @@ import { ref, computed } from "vue";
 import { defineStore } from "pinia";
 import axios from "axios";
 import { useAccountStore } from "@/stores/accounts";
+import { useRouter } from "vue-router";
 
 export const useUserStore = defineStore("user", () => {
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
   const accountStore = useAccountStore()
+  const router = useRouter();
   const followings = ref([]);
   const user = ref(null);
 
@@ -31,6 +33,12 @@ export const useUserStore = defineStore("user", () => {
   }
 
   const likeBooks = function(book){
+    if (!accountStore.isLogin){
+      window.alert('로그인이 필요합니다.')
+      router.push({name: 'signin'})
+      return
+    }
+
     axios({
       method: 'post',
       url: `${BASE_URL}/${book.id}/likes/`,
@@ -45,6 +53,12 @@ export const useUserStore = defineStore("user", () => {
   } 
 
   const likeThread = function(thread){
+    if (!accountStore.isLogin){
+      window.alert('로그인이 필요합니다.')
+      router.push({name: 'signin'})
+      return
+    }
+    
     axios({
       method: 'post',
       url: `${BASE_URL}/${thread.id}/likes/`,

@@ -11,6 +11,7 @@ import ThreadCreateView from "@/views/Thread/ThreadCreateView.vue";
 import ThreadDetailView from "@/views/Thread/ThreadDetailView.vue";
 import ThreadMainView from "@/views/Thread/ThreadMainView.vue";
 import { createRouter, createWebHistory } from "vue-router";
+import { useAccountStore } from "@/stores/accounts.js";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -84,5 +85,14 @@ const router = createRouter({
     return { top: 0 }
   },
 });
+
+router.beforeEach((to, from) => {
+  const accountStore = useAccountStore();
+
+  if (to.name === 'threadCreate' && !accountStore.isLogin){
+    window.alert('로그인이 필요합니다.')
+    return {name: 'signin'}
+  }});
+
 
 export default router;

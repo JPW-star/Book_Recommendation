@@ -3,23 +3,25 @@ import { defineStore } from "pinia";
 import { useRouter } from "vue-router";
 import axios from "axios";
 import { useAccountStore } from "./accounts";
+import { useUserStore } from "./user";
 
 export const useThreadStore = defineStore("thread", () => {
   const threads = ref([]);
   const comments = ref([])
   const topThreads = ref([]);
   const myThreads = ref([]);
+  const followersThreads = ref([]);
+
   const BASE_URL = "http://127.0.0.1:8000/api/v1/threads";
   const router = useRouter();
   const accountStore = useAccountStore()
+  const userStore = useUserStore()
 
+  // 댓글 가져오기
   const getComments = function(threadId){
     axios({
       method: "get",
       url: `${BASE_URL}/${threadId}/comments`,
-      headers: {
-        Authorization: `Token ${accountStore.token}`,
-      },
     })
       .then((res) => {
         comments.value = res.data;
@@ -62,6 +64,18 @@ export const useThreadStore = defineStore("thread", () => {
       })
       .catch((err) => console.log(err.response.data));
   };
+
+  const getFollowersThreads = function(){
+    axios({
+      method: 'get',
+      url: `${BASE_URL}/followers/`,
+      headers: {
+        Authorization: `Token ${accountStore.token}`,
+      }
+    }).then((res) => {
+      console.log(res.data)
+    }).catch(err => console.log(err.response.data))
+  }
 
   const createThread = function (payload) {
     const { title, content, bookId, readDate } = payload;

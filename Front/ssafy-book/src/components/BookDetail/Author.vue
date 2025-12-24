@@ -20,4 +20,15 @@ const props = defineProps({
 })
 </script>
 
-<style scoped></style>
+<style scoped>
+.author {
+    text-align: center;
+}
+
+.author h2 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+}
+</style>

@@ -71,6 +71,7 @@
 <script setup>
 import { ref, reactive, computed } from 'vue';
 import { useAIstore } from '@/stores/ai';
+import { onBeforeRouteLeave } from 'vue-router';
 
 const AIstore = useAIstore();
 
@@ -146,6 +147,15 @@ const resetForm = () => {
     formData.extra_request = '';
     AIstore.resetResults();
 };
+
+onBeforeRouteLeave(() => {
+    if (formData.genre || formData.mood || formData.difficulty || formData.extra_request) {
+        const leave = window.confirm('작성 중인 정보가 있습니다. 정말 나가시겠습니까?')
+        if (!leave) {
+            return false
+        }
+    }
+})
 
 </script>
 

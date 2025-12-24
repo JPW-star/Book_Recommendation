@@ -16,13 +16,22 @@
 <script setup>
 import { useThreadStore } from '@/stores/thread';
 import { computed, defineProps } from 'vue';
+import { useUserStore } from '@/stores/user';
+
 const threadStore = useThreadStore()
+const userStore = useUserStore()
 
 const props = defineProps({
     comment: Object,
 })
 
-const deleteComment = function(commentId){
+
+
+const deleteComment = function (commentId) {
+    if (userStore.user.username !== props.comment.user.username) {
+        window.alert('자기 자신의 댓글만 삭제할 수 있습니다.')
+        return
+    }
     threadStore.deleteComment(commentId)
 }
 

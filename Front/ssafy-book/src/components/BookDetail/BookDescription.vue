@@ -20,4 +20,27 @@ const props = defineProps({
 })
 </script>
 
-<style scoped></style>
+<style scoped>
+.book-description {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.book-description h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #333;
+    margin: 0;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #43a047;
+}
+
+.book-description {
+    font-size: 1rem;
+    color: #444;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+</style>

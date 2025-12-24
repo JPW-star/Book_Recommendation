@@ -25,6 +25,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     liked_books = BookSimpleSerializer(many=True, read_only=True)
     threads = ThreadSimpleSerializer(many=True, read_only=True)
+    
+    # 역참조 필드들은 조회 전용으로 설정
+    comments = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    liked_threads = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
 
     class Meta:
         model = User
@@ -32,7 +36,10 @@ class UserSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'password': {'write_only': True},
             'username': {'required': False},
-            'email': {'required': False},
+            'email': {'required': True},
+            # 클라이언트가 임의로 아래의 필드들을 수정할 수 없도록 해야함.
+            'reputation': {'read_only': True},
+            'rank': {'read_only': True},
         }
     
     def create(self, validated_data):

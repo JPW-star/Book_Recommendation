@@ -57,6 +57,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "email": "user1@example.com",
   "followers_count": 10,
   "followings_count": 5,
+  "reputation": 150,           // 유저 명성 점수
+  "rank": "R2",                // 유저 등급 (R1~R5)
   "is_following": true,      // 현재 로그인한 유저의 팔로우 여부 (true/false)
   "threads": [1, 5],        // 작성한 게시글 ID 리스트
   "comments": [10, 12],      // 작성한 댓글 ID 리스트
@@ -76,7 +78,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
   "liked_threads": [101]     // 좋아요 누른 게시글 ID 리스트
 }
 ```
- 
+
 ### 카테고리 (Category)
 ```json
  {
@@ -188,8 +190,10 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 - **버튼 클릭 시:** 좋아요 토글(`POST`) 요청의 응답으로 `liked` (boolean) 상태뿐만 아니라 갱신된 `count` (integer) 값도 함께 반환됩니다. 이를 사용하여 UI의 숫자를 즉시 업데이트하세요.
 - **마이페이지:** 프로필 조회 시 `liked_books` 필드에 도서의 상세 정보(제목, 표지, 카테고리명 등)가 포함되어 내려오므로, 추가 요청 없이 '내가 찜한 도서' 목록을 구현할 수 있습니다.
 
-#### [계정/프로필 관련 - NEW]
-- **팔로우 여부:** 프로필 조회(`GET`) 시 `is_following` (boolean) 필드가 포함됩니다. 이를 통해 현재 로그인한 유저가 해당 프로필 유저를 이미 팔로우했는지 확인하여 버튼(팔로우/언팔로우) UI를 즉시 설정할 수 있습니다.
+#### [계정/프로필 관련]
+- **필수 정보:** 회원가입 및 수정 시 **이메일(email)은 필수 입력값**입니다.
+- **팔로우 여부:** 프로필 조회(`GET`) 시 `is_following` (boolean) 필드가 포함됩니다.
+- **랭킹 시스템:** 유저 정보 조회 시 `reputation` (점수)과 `rank` (등급 코드: R1~R5)가 포함됩니다. 이 값들은 **수정 불가(Read-only)**하며, 활동에 따라 서버에서 자동으로 업데이트됩니다.
 
 ---
 

@@ -11,6 +11,7 @@
 | | 회원정보 수정/탈퇴 | `PUT/DELETE` | `/api/v1/accounts/update/` | 로그인 필수 |
 | | 현재 유저 정보 | `GET` | `/dj-rest-auth/user/` | 로그인 필수 |
 | | 비밀번호 변경 | `POST` | `/dj-rest-auth/password/change/` | 로그인 필수 |
+| | **알림 읽음 처리** | `POST` | `/api/v1/accounts/notifications/<pk>/read/` | 로그인 필수 |
 | | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
 | | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
 | | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
@@ -49,7 +50,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ## 3. 데이터 구조 (Data Models & Response)
 
-### 유저 (User)
+### 유저 (User) - `UserSerializer`
 ```json
 {
   "id": 1,
@@ -75,11 +76,44 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
     },
     ...
   ],
-  "liked_threads": [101]     // 좋아요 누른 게시글 ID 리스트
+  "liked_threads": [101],     // 좋아요 누른 게시글 ID 리스트
+  "user_badges": [            // 획득한 배지 목록 (NEW)
+    {
+        "badge": {
+            "code": "THREAD_5",
+            "name": "소통의 시작",
+            "description": "스레드를 5개 이상 작성하여 활발한 소통을 시작했습니다."
+        },
+        "acquired_at": "2024-12-25T14:30:00Z"
+    }
+        "acquired_at": "2024-12-25T14:30:00Z"
+    }
+  ],
+  "notifications": [          // 알림 목록 (NEW)
+    {
+        "id": 1,
+        "type": "LEVEL_UP",    // LEVEL_UP or BADGE_ACQUIRED
+        "payload": "R2",       // 랭크 코드 or 배지 이름
+        "is_read": false,
+        "created_at": "2024-12-25T14:30:00Z"
+    }
+  ]
 }
 ```
 
-### 카테고리 (Category)
+### 알림 (Notification) - `NotificationSerializer`
+```json
+{
+  "id": 1,
+  "user": 1,
+  "type": "BADGE_ACQUIRED", // LEVEL_UP, BADGE_ACQUIRED, GENERIC
+  "payload": "소통의 시작",   // 알림 내용 데이터 (랭크코드/배지이름 등)
+  "is_read": false,
+  "created_at": "..."
+}
+```
+
+### 카테고리 (Category) - `CategorySerializer`
 ```json
  {
   "id": 1,
@@ -88,7 +122,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
-### 도서 (Book)
+### 도서 (Book) - `BookDetailSerializer`
 ```json
 {
   "id": 1,
@@ -109,7 +143,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
-### 게시글 (Thread)
+### 게시글 (Thread) - `ThreadDetailSerializer`
 ```json
 {
   "id": 101,
@@ -145,7 +179,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 }
 ```
 
-### 내가 작성한 스레드 (My Threads - Optimized)
+### 내가 작성한 스레드 (My Threads - Optimized) - `ThreadSimpleSerializer`
 ```json
 [
   {
@@ -157,7 +191,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 ]
 ```
 
-### 댓글 (Comment)
+### 댓글 (Comment) - `CommentSerializer`
 ```json
 {
   "id": 5,
@@ -194,6 +228,8 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 - **필수 정보:** 회원가입 및 수정 시 **이메일(email)은 필수 입력값**입니다.
 - **팔로우 여부:** 프로필 조회(`GET`) 시 `is_following` (boolean) 필드가 포함됩니다.
 - **랭킹 시스템:** 유저 정보 조회 시 `reputation` (점수)과 `rank` (등급 코드: R1~R5)가 포함됩니다. 이 값들은 **수정 불가(Read-only)**하며, 활동에 따라 서버에서 자동으로 업데이트됩니다.
+- **배지 시스템:** `user_badges` 필드에 획득한 배지 목록(`code`, `name` 등)이 포함됩니다. (NEW)
+- **알림(Notification):** `notifications` 필드에 알림 목록이 포함됩니다. (레벨업, 배지 획득 등) `payload` 값을 활용하여 알림 팝업을 띄워주세요.
 
 ---
 
@@ -222,7 +258,24 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 5. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
+## 5. 배지 시스템 (Badge System) - 🏅 NEW
+
+사용자의 독서 활동을 디지털 자산으로 남기기 위한 배지 시스템입니다. 조건 달성 시 즉시 수여됩니다.
+
+### 📜 배지 목록 및 획득 조건
+| 코드 | 이름 | 획득 조건 |
+| :--- | :--- | :--- |
+| `THREAD_5` | **소통의 시작** | 게시글(Thread) 5개 작성 시 달성 |
+| `ATTENDANCE_10` | **꾸준함의 증명** | 누적 출석 10일 달성 시 |
+
+### 🔍 특징
+- **자동 수여**: 조건 만족 시 시스템 알림 없이 즉시 프로필에 반영됩니다.
+- **메타 데이터**: 언제 배지를 획득했는지(`acquired_at`) 정보를 포함하여 제공되므로 타임라인 구성이 가능합니다.
+- **중복 방지**: 한 번 획득한 배지는 중복 수여되지 않습니다.
+
+---
+
+## 6. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
 
 **기능**: 사용자의 취향(장르, 분위기, 난이도 등)을 분석하여 **DB 내 도서 중** 최적의 책을 추천합니다.
 **Vector Search(RAG) + LLM(Generator)** 하이브리드 방식을 적용하여 환각(Hallucination) 없이 DB에 실제로 존재하는 도서만 정확하게 추천합니다.
@@ -260,7 +313,7 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 6. 기술 스택 (Tech Stack)
+## 7. 기술 스택 (Tech Stack)
 
 ### Backend Framework
 - **Django 5.2**: 웹 애플리케이션의 핵심 로직과 ORM을 담당합니다.
@@ -277,20 +330,20 @@ Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
 
 ---
 
-## 7. 개발 환경 설정 (Setup & Commands)
+## 8. 개발 환경 설정 (Setup & Commands)
 
 ### 초기 데이터 설정 (Data Setup)
 서버 실행 전, 도서 데이터와 벡터 임베딩을 초기화해야 AI 기능이 정상 동작합니다.
 
 **1. 데이터 로드 (Fixtures)**
+기본 도서 및 카테고리 데이터 DB 스키마에 로드
 ```bash
-# 기본 도서 및 카테고리 데이터 DB 스키마에 로드
 python manage.py loaddata fixtures/master_data.json
 ```
 
 **2. 도서 벡터 임베딩 (Embedding)**
+DB에 있는 모든 도서 정보를 벡터화하여 ChromaDB에 저장 (약 1~2분 소요)
 ```bash
-# DB에 있는 모든 도서 정보를 벡터화하여 ChromaDB에 저장 (약 1~2분 소요)
 python manage.py embed_books
 ```
 *주의: `.env` 파일에 `OPENAI_API_KEY`가 올바르게 설정되어 있어야 합니다.*

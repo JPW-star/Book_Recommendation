@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "accounts",
     "books",
     "recommendations",
+    "badges",
     "threads",
     "rest_framework",
     "rest_framework.authtoken",

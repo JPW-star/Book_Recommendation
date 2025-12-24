@@ -7,6 +7,7 @@ class User(AbstractUser):
     # [User Ranking System - MVP + Phase 2]
     reputation = models.IntegerField(default=0, help_text="유저의 활동 점수")
     last_attendance_date = models.DateField(null=True, blank=True, help_text="마지막 출석 날짜")
+    attendance_count = models.IntegerField(default=0, help_text="누적 출석 횟수")
 
     class Rank(models.TextChoices):
         RANK_1 = 'R1', 'Rank 1' # 씨앗
@@ -25,6 +26,7 @@ class User(AbstractUser):
 class Notification(models.Model):
     class Type(models.TextChoices):
         LEVEL_UP = 'LEVEL_UP', '레벨업'
+        BADGE_ACQUIRED = 'BADGE_ACQUIRED', '배지 획득'
         GENERIC = 'GENERIC', '일반'
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')

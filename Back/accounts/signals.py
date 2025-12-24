@@ -78,8 +78,9 @@ def check_attendance(sender, request, user, **kwargs):
     # 마지막 출석일이 없거나 오늘이 아니면 포인트 지급
     if user.last_attendance_date != today:
         user.reputation += POINT_ATTENDANCE
+        user.attendance_count += 1  # 출석 횟수 증가
         user.last_attendance_date = today
-        user.save(update_fields=['reputation', 'last_attendance_date'])
+        user.save(update_fields=['reputation', 'last_attendance_date', 'attendance_count'])
         
         print(f"📅 [Attendance] User {user.username} checked in! (+{POINT_ATTENDANCE} pts)")
         check_level_up(user)

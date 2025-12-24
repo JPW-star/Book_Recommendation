@@ -139,3 +139,15 @@ def google_login_code(request):
             {'error': str(e)},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
+from .models import Notification
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def notification_read(request, notification_pk):
+    notification = get_object_or_404(Notification, pk=notification_pk)
+    if notification.user != request.user:
+        return Response({'error': 'You do not have permission to access this notification.'}, status=status.HTTP_403_FORBIDDEN)
+    
+    notification.is_read = True
+    notification.save()
+    return Response({'message': 'Notification marked as read.', 'is_read': True})

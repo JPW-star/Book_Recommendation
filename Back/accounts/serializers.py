@@ -3,9 +3,11 @@ from django.contrib.auth import get_user_model
 from dj_rest_auth.registration.serializers import RegisterSerializer
 from books.serializers import BookSimpleSerializer
 
-from threads.serializers import ThreadSimpleSerializer
+from threads.serializers import ThreadSimpleSerializer, CommentSerializer
+from badges.serializers import UserBadgeSerializer
 
 User = get_user_model()
+from .models import Notification
 
 class CustomRegisterSerializer(RegisterSerializer):
     email = serializers.EmailField(required=True)
@@ -18,6 +20,11 @@ class CustomRegisterSerializer(RegisterSerializer):
         user = super().save(request)
         return user
 
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ('id', 'type', 'payload', 'is_read', 'created_at')
+
 class UserSerializer(serializers.ModelSerializer):
     followers_count = serializers.IntegerField(source='followers.count', read_only=True)
     followings_count = serializers.IntegerField(source='followings.count', read_only=True)
@@ -29,10 +36,12 @@ class UserSerializer(serializers.ModelSerializer):
     # 역참조 필드들은 조회 전용으로 설정
     comments = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     liked_threads = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    user_badges = UserBadgeSerializer(many=True, read_only=True)
+    notifications = NotificationSerializer(many=True, read_only=True)
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'is_following', 'threads', 'comments', 'liked_books', 'liked_threads', 'reputation', 'rank')
+        fields = ('id', 'username', 'email', 'password', 'followers_count', 'followings_count', 'is_following', 'threads', 'comments', 'liked_books', 'liked_threads', 'reputation', 'rank', 'user_badges', 'notifications')
         extra_kwargs = {
             'password': {'write_only': True},
             'username': {'required': False},

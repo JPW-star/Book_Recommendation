@@ -30,7 +30,7 @@
                     </div>
                     <div class="form-group">
                         <label>이메일</label>
-                        <input type="email" placeholder="이메일 주소 (선택)" v-model.trim="email" class="input-field">
+                        <input type="email" placeholder="이메일 주소" v-model.trim="email" class="input-field">
                     </div>
                     <button type="submit" class="submit-button">가입하기</button>
                 </form>

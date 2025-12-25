@@ -62,7 +62,7 @@
             <!-- Submit Button -->
             <div class="form-actions">
                 <input type="reset" value="초기화" class="btn btn-reset" @click.prevent="resetForm">
-                <input type="submit" value="제출" class="btn btn-submit">
+                <input type="submit" value="추천 받기" class="btn btn-submit">
             </div>
         </form>
     </div>

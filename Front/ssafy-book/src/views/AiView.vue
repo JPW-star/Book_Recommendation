@@ -1,6 +1,5 @@
 <template>
     <div class="ai-view">
-        <h1 class="page-title">AI 도서 추천</h1>
         <div class="content-wrapper">
             <div class="left-panel">
                 <Prompt />
@@ -48,31 +47,62 @@ onMounted(() => {
 </script>
 
 <style scoped>
+:root {
+    --garden-primary: #4a7c5a;
+    --garden-secondary: #6a9d78;
+    --garden-light: #8fb89a;
+    --garden-soft: #dce8df;
+    --garden-text: #1a2c21;
+    --garden-text-light: #3d6a4b;
+}
+
 .ai-view {
-    padding: 20px;
-    max-width: 1600px;
-    margin: 0 auto;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #f4f7f5 0%, #e8f5eb 50%, #dce8df 100%);
+    padding: 112px 20px 80px;
+    position: relative;
+    word-break: keep-all;
+}
+
+.ai-view::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle at 30% 70%, rgba(106, 157, 120, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 70% 30%, rgba(143, 184, 154, 0.08) 0%, transparent 50%);
+    pointer-events: none;
 }
 
 .page-title {
     text-align: center;
-    color: #2c3e50;
-    font-size: 2rem;
-    margin-bottom: 30px;
+    color: var(--garden-text);
+    font-size: 2.5rem;
+    font-weight: 700;
+    font-family: 'Playfair Display', serif;
+    letter-spacing: -0.5px;
+    text-shadow: 0 2px 4px rgba(26, 44, 33, 0.1);
+    margin-bottom: 40px;
+    position: relative;
+    z-index: 1;
 }
 
 .content-wrapper {
     display: grid;
     grid-template-columns: 550px 1fr;
-    gap: 30px;
+    gap: 40px;
     align-items: start;
     max-width: 1440px;
     margin: 0 auto;
+    position: relative;
+    z-index: 1;
 }
 
 .left-panel {
     position: sticky;
-    top: 20px;
+    top: 132px;
 }
 
 .right-panel {
@@ -80,6 +110,11 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: center;
+    background: rgba(255, 255, 255, 0.8);
+    border-radius: 20px;
+    border: 1px solid rgba(220, 232, 223, 0.6);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 40px rgba(74, 124, 90, 0.08);
 }
 
 .loading-container {
@@ -100,7 +135,7 @@ onMounted(() => {
     gap: 4px;
     font-size: 2.5rem;
     font-weight: bold;
-    color: #3498db;
+    color: var(--garden-primary);
     margin-bottom: 20px;
 }
 
@@ -147,9 +182,10 @@ onMounted(() => {
 }
 
 .loading-subtext {
-    color: #7f8c8d;
+    color: var(--garden-text-light);
     font-size: 1.1rem;
     animation: pulse 2s ease-in-out infinite;
+    opacity: 0.8;
 }
 
 @keyframes pulse {
@@ -184,13 +220,15 @@ onMounted(() => {
 .empty-state {
     text-align: center;
     padding: 80px 20px;
-    color: #95a5a6;
+    color: var(--garden-text-light);
+    opacity: 0.7;
 }
 
 .empty-icon {
     font-size: 5rem;
     margin-bottom: 20px;
     opacity: 0.5;
+    filter: drop-shadow(0 4px 8px rgba(74, 124, 90, 0.2));
 }
 
 .empty-state p {
@@ -200,8 +238,13 @@ onMounted(() => {
 }
 
 @media (max-width: 1024px) {
+    .ai-view {
+        padding: 88px 16px 60px;
+    }
+    
     .content-wrapper {
         grid-template-columns: 1fr;
+        gap: 32px;
     }
 
     .left-panel {
@@ -210,6 +253,51 @@ onMounted(() => {
 
     .right-panel {
         min-height: 300px;
+    }
+    
+    .page-title {
+        font-size: 2rem;
+        margin-bottom: 32px;
+    }
+}
+
+@media (max-width: 768px) {
+    .ai-view {
+        padding: 80px 12px 40px;
+    }
+    
+    .content-wrapper {
+        gap: 24px;
+    }
+    
+    .page-title {
+        font-size: 1.8rem;
+        margin-bottom: 24px;
+    }
+    
+    .right-panel {
+        border-radius: 16px;
+        min-height: 250px;
+    }
+    
+    .empty-state {
+        padding: 60px 16px;
+    }
+    
+    .empty-icon {
+        font-size: 4rem;
+    }
+    
+    .empty-state p {
+        font-size: 1rem;
+    }
+    
+    .wave {
+        font-size: 2rem;
+    }
+    
+    .loading-subtext {
+        font-size: 1rem;
     }
 }
 </style>

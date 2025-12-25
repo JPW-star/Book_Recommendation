@@ -46,15 +46,21 @@ def category_list(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def top_books(request):
+    books = Book.objects.all().order_by('-customerReviewRank')[100:110]
+    serializer = BookListSerializer(books, many=True, context={'request': request})
+    return Response(serializer.data)
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def featured_books(request):
     # ------------------------------------------------------------------
-    # [설정] 메인 페이지에 노출시킬 추천 도서의 ID를 아래 리스트에 넣어주세요.
-    # 예시: curated_ids = [1, 2, 3]  (존재하는 책 ID 3개를 넣으셔야 합니다)
+    # [설정] 메인 페이지 헤더(Hero)에 노출시킬 추천 도서의 ID를 아래 리스트에 넣어주세요.
     # ------------------------------------------------------------------
-    curated_ids = [99, 3892 , 777]
+    curated_ids = [99, 3892, 777]
 
     # 지정된 ID의 책들을 가져옵니다.
     books = Book.objects.filter(pk__in=curated_ids)
-
+    
     # 3. 책 정보를 시리얼라이징해서 반환
     serializer = BookListSerializer(books, many=True, context={'request': request})
     return Response(serializer.data)

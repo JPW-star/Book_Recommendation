@@ -73,9 +73,8 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">AI-Powered Curation</h3>
-                            <p class="hero__feature-text">Smart recommendations based on your reading history and
-                                preferences</p>
+                            <h3 class="hero__feature-title">AI 맞춤 큐레이션</h3>
+                            <p class="hero__feature-text">독서 기록과 취향을 분석하여 당신에게 꼭 맞는 책을 추천해 드립니다.</p>
                         </div>
                     </div>
 
@@ -89,9 +88,8 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">Reading Community</h3>
-                            <p class="hero__feature-text">Connect with fellow readers and discover books through shared
-                                threads</p>
+                            <h3 class="hero__feature-title">독서 커뮤니티</h3>
+                            <p class="hero__feature-text">다른 독자들과 소통하며 다양한 생각과 새로운 책을 발견해 보세요.</p>
                         </div>
                     </div>
 
@@ -104,9 +102,8 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">Personal Library</h3>
-                            <p class="hero__feature-text">Build and organize your reading garden with bookmarks and
-                                collections</p>
+                            <h3 class="hero__feature-title">나만의 서재</h3>
+                            <p class="hero__feature-text">북마크와 컬렉션 기능을 통해 나만의 독서 정원을 아름답게 가꾸어 보세요.</p>
                         </div>
                     </div>
                 </div>

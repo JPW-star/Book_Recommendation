@@ -1,26 +1,108 @@
 <template>
     <div class="bestseller-wrapper">
         <div class="container">
-            <h1>Best seller</h1>
-            <div class="bottom" v-if="bookStore.topBooks.length > 1">
-                <BestsellerItem v-for="book in bookStore.topBooks" :key="book.id" :book="book" />
+            <h1>베스트셀러</h1>
+            <p>독서 정원에서 가장 사랑받는 책들을 만나보세요</p>
+            <div class="slider-container" v-if="bookStore.topBooks.length > 1">
+                <button 
+                    class="slider-arrow slider-arrow--prev" 
+                    @click="prevSlide"
+                    :disabled="currentIndex === 0"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="15,18 9,12 15,6"></polyline>
+                    </svg>
+                </button>
+                
+                <div class="slider-wrapper" ref="sliderWrapper">
+                    <div class="slider-track" 
+                         :style="{ transform: `translateX(-${currentIndex * slideWidth}px)` }">
+                        <BestsellerItem v-for="book in bookStore.topBooks" :key="book.id" :book="book" />
+                    </div>
+                </div>
+                
+                <button 
+                    class="slider-arrow slider-arrow--next" 
+                    @click="nextSlide"
+                    :disabled="currentIndex >= maxIndex"
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="9,6 15,12 9,18"></polyline>
+                    </svg>
+                </button>
             </div>
         </div>
     </div>
 </template>
 
 <script setup>
-import { onMounted, computed } from 'vue';
+import { onMounted, computed, ref, onUnmounted, nextTick } from 'vue';
 import { useBookStore } from '@/stores/book';
 import { useUserStore } from '@/stores/user';
 import BestsellerItem from '@/components/Main/BestsellerItem.vue';
 
 const bookStore = useBookStore()
-const userStore = useUserStore()
+const currentIndex = ref(0)
+const sliderWrapper = ref(null)
+const slideWidth = ref(320) // 카드 크기 + 간격
+const autoSlideInterval = ref(null)
 
-onMounted(() => {
-    bookStore.getTopBooks()
+onMounted(async () => {
+    await bookStore.getTopBooks()
+    await nextTick()
+    calculateSlideWidth()
+    startAutoSlide()
+    window.addEventListener('resize', calculateSlideWidth)
 })
+
+onUnmounted(() => {
+    stopAutoSlide()
+    window.removeEventListener('resize', calculateSlideWidth)
+})
+
+const calculateSlideWidth = () => {
+    if (sliderWrapper.value) {
+        const containerWidth = sliderWrapper.value.offsetWidth
+        const cardWidth = 300 // 카드 크기
+        const gap = 24 // 간격
+        slideWidth.value = cardWidth + gap
+    }
+}
+
+const maxIndex = computed(() => {
+    if (!bookStore.topBooks.length) return 0
+    const visibleCards = Math.floor(sliderWrapper.value?.offsetWidth / slideWidth.value) || 3
+    return Math.max(0, bookStore.topBooks.length - visibleCards)
+})
+
+const nextSlide = () => {
+    if (currentIndex.value < maxIndex.value) {
+        currentIndex.value++
+    } else {
+        currentIndex.value = 0 // 끝에서 처음으로
+    }
+}
+
+const prevSlide = () => {
+    if (currentIndex.value > 0) {
+        currentIndex.value--
+    } else {
+        currentIndex.value = maxIndex.value // 처음에서 끝으로
+    }
+}
+
+const startAutoSlide = () => {
+    autoSlideInterval.value = setInterval(() => {
+        nextSlide()
+    }, 4000) // 4초마다 자동 슬라이드
+}
+
+const stopAutoSlide = () => {
+    if (autoSlideInterval.value) {
+        clearInterval(autoSlideInterval.value)
+        autoSlideInterval.value = null
+    }
+}
 
 const starRates = computed(() => {
     const fiveStarScore = firstBook?.value.customerReviewRank / 2
@@ -28,212 +110,135 @@ const starRates = computed(() => {
     return `${(halfStarScore / 5) * 100}%`
 })
 
-const likeBooks = function (book) {
-
-    userStore.likeBooks(book)
-}
-
-
 </script>
 
 <style scoped>
 /* Wrapper */
 .bestseller-wrapper {
-    background: #f9f5ef;
-    padding: 60px 0;
+    background: linear-gradient(135deg, #f0f5f1 0%, #f9f6ef 100%);
+    padding: 80px 0;
+    position: relative;
+}
+
+.bestseller-wrapper::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="20" cy="20" r="2" fill="%23dce8df" opacity="0.5"/><circle cx="80" cy="60" r="1.5" fill="%23b8d1be" opacity="0.4"/><circle cx="40" cy="80" r="1" fill="%236a9d78" opacity="0.3"/></svg>') repeat;
+    pointer-events: none;
 }
 
 .container {
     max-width: 1440px;
     margin: 0 auto;
     padding: 0 40px;
+    position: relative;
+    z-index: 2;
 }
 
-/* Top Section */
-.top {
-    background: #fff;
-    border-radius: 24px;
-    padding: 48px;
-    margin-bottom: 48px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 60px;
+/* 제목 섭션 */
+h1 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #1a2c21;
+    margin: 0 0 16px;
+    text-align: center;
+}
+
+p {
+    font-size: 1.1rem;
+    color: #3d6a4b;
+    text-align: center;
+    margin: 0 0 48px;
+    opacity: 0.9;
+}
+
+/* 슬라이더 컨테이너 */
+.slider-container {
+    position: relative;
+    display: flex;
     align-items: center;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    gap: 20px;
 }
 
-/* Title Section */
-.title h2 {
-    font-size: 56px;
-    font-weight: 800;
-    color: #1b1b1b;
-    margin: 0 0 12px;
-    line-height: 1.1;
-}
-
-.title p {
-    font-size: 16px;
-    color: #888;
-    margin: 0 0 28px;
-}
-
-/* Book Display */
-.book {
-    position: relative;
-}
-
-.book-cover {
-    width: 100%;
-    max-width: 340px;
-    margin: 0 auto;
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-    border-radius: 8px;
+.slider-wrapper {
+    flex: 1;
     overflow: hidden;
-    transform: rotate(-2deg);
-    transition: transform 320ms ease;
+    border-radius: 16px;
+    padding: 24px;
 }
 
-.book-cover:hover {
-    transform: rotate(0deg) translateY(-8px);
-}
-
-.book-cover img {
-    width: 100%;
-    height: auto;
-    display: block;
-}
-
-.book-info {
-    margin-top: 24px;
-    text-align: center;
-}
-
-/* Rating Stars */
-.rating {
-    position: relative;
-    display: inline-block;
-    font-size: 18px;
-    line-height: 1;
-    margin-bottom: 12px;
-}
-
-.stars-bg {
-    color: #e0e0e0;
-}
-
-.stars-fill {
-    color: #f4b400;
-    position: absolute;
-    top: 0;
-    left: 0;
-    overflow: hidden;
-    white-space: nowrap;
-}
-
-.book-title {
-    font-size: 22px;
-    font-weight: 700;
-    color: #1b1b1b;
-    margin: 8px 0;
-}
-
-.book-author {
-    font-size: 15px;
-    color: #666;
-    margin: 4px 0;
-}
-
-.book-pub {
-    font-size: 13px;
-    color: #999;
-    margin-top: 4px;
-}
-
-/* Like Button */
-form {
-    text-align: center;
-    margin-top: 20px;
-}
-
-form input[type="submit"] {
-    padding: 10px 32px;
-    background: #d4a574;
-    color: #fff;
-    border: none;
-    border-radius: 24px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 200ms ease;
-}
-
-form input[type="submit"]:hover {
-    background: #c49563;
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(212, 165, 116, 0.3);
-}
-
-/* Bottom Section - Recent Bestsellers */
-.bottom-section {
-    position: relative;
-}
-
-.section-label {
-    font-size: 18px;
-    font-weight: 700;
-    color: #1b1b1b;
-    margin-bottom: 24px;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    position: absolute;
-    left: -20px;
-    top: 50%;
-    transform: translateY(-50%);
-}
-
-.bottom {
+.slider-track {
     display: flex;
     gap: 24px;
-    overflow-x: auto;
-    padding: 32px 0;
-    scroll-behavior: smooth;
+    transition: transform 0.6s cubic-bezier(0.23, 1, 0.320, 1);
 }
 
-.bottom::-webkit-scrollbar {
-    height: 8px;
+/* 화살표 버튼 */
+.slider-arrow {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #4a7c5a 0%, #3d6a4b 100%);
+    border: none;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    box-shadow: 0 4px 20px rgba(47, 79, 58, 0.15);
+    flex-shrink: 0;
 }
 
-.bottom::-webkit-scrollbar-track {
-    background: #f0f0f0;
-    border-radius: 4px;
+.slider-arrow:not(:disabled):hover {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow: 0 8px 28px rgba(47, 79, 58, 0.25);
+    background: linear-gradient(135deg, #5a8c6a 0%, #4d7a5b 100%);
 }
 
-.bottom::-webkit-scrollbar-thumb {
-    background: #d4a574;
-    border-radius: 4px;
+.slider-arrow:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
 }
 
-/* Responsive */
-@media (max-width: 960px) {
-    .top {
-        grid-template-columns: 1fr;
-        gap: 32px;
-        padding: 32px;
+.slider-arrow svg {
+    width: 24px;
+    height: 24px;
+    transition: transform 0.3s ease;
+}
+
+.slider-arrow:not(:disabled):hover svg {
+    transform: scale(1.1);
+}
+
+/* 반응형 디자인 */
+@media (max-width: 768px) {
+    .container {
+        padding: 0 20px;
     }
-
-    .title h2 {
-        font-size: 42px;
+    
+    h1 {
+        font-size: 2rem;
     }
-
-    .book-cover {
-        max-width: 280px;
+    
+    .slider-arrow {
+        width: 48px;
+        height: 48px;
     }
-
-    .section-label {
-        writing-mode: horizontal-tb;
-        position: static;
-        transform: none;
-        margin-bottom: 16px;
+    
+    .slider-arrow svg {
+        width: 20px;
+        height: 20px;
+    }
+    
+    .slider-wrapper {
+        padding: 16px;
     }
 }
 </style>

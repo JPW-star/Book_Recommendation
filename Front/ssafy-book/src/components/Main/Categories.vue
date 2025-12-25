@@ -81,7 +81,7 @@ const bookStore = useBookStore()
 const router = useRouter()
 
 onMounted(() => {
-    // bookStore.getCategories()
+    bookStore.getCategories()
 })
 
 const goToCategoryPage = function (categoryId) {

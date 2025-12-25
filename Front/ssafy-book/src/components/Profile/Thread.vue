@@ -14,7 +14,7 @@
                                 <p class="thread-content">{{ thread.content }}</p>
                             </div>
                             <div class="thread-meta">
-                                <span class="thread-book" v-if="thread.book">📚 {{ thread.book.title }}</span>
+                                <span class="thread-book" v-if="thread.book">{{ thread.book.title }}</span>
                             </div>
                         </RouterLink>
                     </div>
@@ -53,7 +53,7 @@ const props = defineProps({
 });
 
 const currentPage = ref(1);
-const itemsPerPage = 3;
+const itemsPerPage = 4;
 
 onMounted(() => {
     threadStore.getMyThreads();
@@ -135,11 +135,12 @@ watch(() => props.selectedDate, () => {
 }
 
 .section-header {
-    margin-bottom: 20px;
+    margin-bottom: 40px;
     padding-bottom: 15px;
     border-bottom: 3px solid transparent;
     background: linear-gradient(to right, #6a9d78 0%, #2f4f3a 100%) left bottom no-repeat;
-    background-size: 150px 3px;
+    background-size: 100% 3px;
+    width: fit-content;
     flex-shrink: 0;
 }
 
@@ -219,6 +220,7 @@ watch(() => props.selectedDate, () => {
     font-size: 0.9rem;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     word-break: break-all;

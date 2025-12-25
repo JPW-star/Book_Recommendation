@@ -62,7 +62,7 @@ const likeBooks = function (book) {
 
 .book-img {
     width: 100%;
-    height: 380px;
+    height: 360px;
     margin-bottom: 16px;
     border-radius: 12px;
     overflow: hidden;

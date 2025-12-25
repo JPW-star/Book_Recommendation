@@ -2,7 +2,7 @@
     <div class="thread-wrapper">
         <div class="container">
             <div class="header">
-                <h2>Thread</h2>
+                <h2>커뮤니티</h2>
                 <p>독서의 순간을 함께 나눠요.</p>
             </div>
 

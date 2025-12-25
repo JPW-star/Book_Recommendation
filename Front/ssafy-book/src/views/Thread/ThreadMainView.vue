@@ -1,18 +1,39 @@
 <template>
-    <div class="thread">
-        <div class="thread-header">
-            <h2>Thread</h2>
-            <ul class="nav-list">
-                <li class="nav-item" @click="showThreads('all')">All</li>
-                <li class="nav-item" @click="showThreads('followers')">Followers</li>
-            </ul>
-            <button>search</button>
-        </div>
+    <div class="container">
+        <div class="thread">
 
-        <div class="thread-list" v-if="filteredThreads.length > 0">
-            <ThreadList :threads="filteredThreads" />
+            <main class="thread-content">
+
+                <div class="header">
+                    <h2>커뮤니티</h2>
+                    <p>독서의 순간을 함께 나눠요.</p>
+                </div>
+
+                <nav class="nav-section">
+                    <ul class="nav-list">
+                        <li class="nav-item" :class="{ active: currentType === 'all' }" @click="showThreads('all')">
+                            <span class="nav-icon">🌍</span>
+                            <span>All</span>
+                        </li>
+                        <li class="nav-item" :class="{ active: currentType === 'followers' }"
+                            @click="showThreads('followers')">
+                            <span class="nav-icon">👥</span>
+                            <span>Followers</span>
+                        </li>
+                    </ul>
+                    <div class="nav-divider"></div>
+                </nav>
+
+                <div class="thread-list" v-if="filteredThreads.length > 0">
+                    <ThreadList :threads="filteredThreads" />
+                </div>
+                <div v-else class="empty-state">
+                    <div class="empty-icon">🌿</div>
+                    <p class="empty-text">작성된 스레드가 없습니다.</p>
+                    <p class="empty-subtext">첫 번째 이야기를 시작해보세요</p>
+                </div>
+            </main>
         </div>
-        <p v-else>작성된 스레드가 없습니다.</p>
     </div>
 </template>
 
@@ -72,71 +93,303 @@ watch(currentType, (type) => {
 </script>
 
 <style scoped>
+.container {
+    background: linear-gradient(135deg, #f4f7f5 0%, #e8f5eb 50%, #dce8df 100%);
+}
+
 .thread {
-    max-width: 1200px;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: 40px 20px;
+    padding: 112px 20px 80px;
+    min-height: 100vh;
+    position: relative;
+    word-break: keep-all;
 }
 
-.thread-header {
-    margin-bottom: 40px;
+.thread::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle at 30% 70%, rgba(106, 157, 120, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 70% 30%, rgba(143, 184, 154, 0.08) 0%, transparent 50%);
+    pointer-events: none;
 }
 
-.thread-header h2 {
-    font-size: 2rem;
-    font-weight: 600;
-    color: #1a1a1a;
-    margin-bottom: 20px;
+/* 헤더 섹션 */
+.header {
+    text-align: center;
+    margin-bottom: 48px;
+}
+
+.header h2 {
+    font-family: 'Playfair Display', Georgia, serif;
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #1a2c21;
+    margin: 0 0 16px;
+}
+
+.header p {
+    font-size: 1.1rem;
+    color: #3d6a4b;
+    margin: 0;
+    opacity: 0.9;
+}
+
+/* 네비게이션 섹션 */
+.nav-section {
+    position: relative;
 }
 
 .nav-list {
     display: flex;
-    gap: 30px;
+    gap: 8px;
     list-style: none;
     padding: 0;
-    margin: 20px 0;
-    border-bottom: 2px solid #e5e7eb;
+    margin: 0;
+    justify-content: center;
 }
 
 .nav-item {
-    padding: 10px 5px;
-    font-size: 1rem;
-    font-weight: 500;
-    color: #6b7280;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 24px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #6a9d78;
     cursor: pointer;
-    transition: all 0.3s;
-    border-bottom: 3px solid transparent;
-    margin-bottom: -2px;
+    border-radius: 12px;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    background: rgba(220, 232, 223, 0.3);
+    border: 1px solid rgba(106, 157, 120, 0.2);
 }
 
 .nav-item:hover {
-    color: #5b6fef;
-    border-bottom-color: #5b6fef;
+    background: rgba(220, 232, 223, 0.5);
+    border-color: rgba(106, 157, 120, 0.4);
+    transform: translateY(-1px);
+    color: #4a7c5a;
 }
 
-.thread-header button {
-    padding: 10px 20px;
-    background: #5b6fef;
+.nav-item.active {
+    background: linear-gradient(135deg, #4a7c5a 0%, #3d6a4b 100%);
     color: white;
-    border: none;
-    border-radius: 8px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.3s;
+    border-color: #4a7c5a;
+    box-shadow: 0 4px 12px rgba(74, 124, 90, 0.2);
 }
 
-.thread-header button:hover {
-    background: #4a5dd8;
+.nav-item.active:hover {
+    background: linear-gradient(135deg, #5a8c6a 0%, #4d7a5b 100%);
+    border-color: #5a8c6a;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(74, 124, 90, 0.3);
 }
 
-.thread-list {
-    margin-top: 30px;
+.nav-icon {
+    font-size: 16px;
 }
 
-.thread>p {
+.nav-divider {
+    height: 2px;
+    background: linear-gradient(90deg,
+            transparent 0%,
+            rgba(106, 157, 120, 0.2) 20%,
+            rgba(106, 157, 120, 0.4) 50%,
+            rgba(106, 157, 120, 0.2) 80%,
+            transparent 100%);
+    margin-top: 24px;
+    border-radius: 1px;
+}
+
+/* 콘텐츠 영역 */
+.thread-content {
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: 0 12px 40px rgba(74, 124, 90, 0.1);
+    border: 1px solid rgba(220, 232, 223, 0.6);
+    backdrop-filter: blur(12px);
+    position: relative;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    z-index: 2;
+}
+
+/* 빈 상태 */
+.empty-state {
     text-align: center;
-    color: #9ca3af;
-    font-size: 1.1rem;
-    margin-top: 60px;
+    padding: 80px 20px;
+    background: linear-gradient(135deg, rgba(248, 250, 248, 0.9) 0%, rgba(240, 245, 241, 0.9) 100%);
+    border-radius: 20px;
+    border: 2px dashed rgba(106, 157, 120, 0.3);
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(12px);
+    margin-top: 20px;
+}
+
+.empty-state::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(circle at 30% 30%, rgba(220, 232, 223, 0.2) 0%, transparent 50%),
+        radial-gradient(circle at 70% 70%, rgba(184, 209, 190, 0.2) 0%, transparent 50%);
+    pointer-events: none;
+    animation: gentle-glow 4s ease-in-out infinite alternate;
+}
+
+@keyframes gentle-glow {
+    0% {
+        opacity: 0.5;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+.empty-icon {
+    font-size: 56px;
+    margin-bottom: 20px;
+    filter: drop-shadow(0 2px 8px rgba(74, 124, 90, 0.2));
+    position: relative;
+    z-index: 1;
+}
+
+.empty-text {
+    font-size: 20px;
+    color: #3d6a4b;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    position: relative;
+    z-index: 1;
+}
+
+.empty-subtext {
+    font-size: 16px;
+    color: #6a9d78;
+    font-weight: 500;
+    margin: 0;
+    font-style: italic;
+    position: relative;
+    z-index: 1;
+}
+
+/* 반응형 */
+@media (max-width: 1024px) {
+    .thread {
+        padding: 112px 16px 60px;
+    }
+
+    .thread-header {
+        padding: 24px;
+        margin-bottom: 24px;
+    }
+
+    .header-icon {
+        font-size: 28px;
+    }
+
+    .thread-header h2 {
+        font-size: 24px;
+    }
+
+    .thread-list {
+        padding: 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    .thread {
+        padding: 112px 12px 50px;
+    }
+
+    .header-section {
+        flex-direction: column;
+        gap: 16px;
+        align-items: stretch;
+        margin-bottom: 20px;
+    }
+
+    .title-area {
+        justify-content: center;
+    }
+
+    .search-btn {
+        align-self: center;
+        padding: 10px 16px;
+        font-size: 13px;
+    }
+
+    .nav-list {
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .nav-item {
+        padding: 12px 16px;
+        font-size: 14px;
+    }
+
+    .thread-header,
+    .thread-list {
+        padding: 20px;
+        border-radius: 16px;
+    }
+
+    .empty-state {
+        padding: 60px 16px;
+    }
+
+    .empty-icon {
+        font-size: 48px;
+    }
+
+    .empty-text {
+        font-size: 18px;
+    }
+
+    .empty-subtext {
+        font-size: 15px;
+    }
+}
+
+@media (max-width: 480px) {
+    .thread {
+        padding: 112px 8px 40px;
+    }
+
+    .thread-header h2 {
+        font-size: 20px;
+    }
+
+    .nav-item {
+        padding: 10px 12px;
+        font-size: 13px;
+        gap: 6px;
+    }
+
+    .empty-state {
+        padding: 40px 12px;
+    }
+
+    .empty-icon {
+        font-size: 40px;
+        margin-bottom: 16px;
+    }
+
+    .empty-text {
+        font-size: 16px;
+    }
+
+    .empty-subtext {
+        font-size: 14px;
+    }
 }
 </style>

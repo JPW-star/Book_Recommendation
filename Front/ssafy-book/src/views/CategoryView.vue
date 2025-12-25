@@ -52,7 +52,7 @@ const observer = ref(null)
 const BOOKS_PER_PAGE = 12
 
 onMounted(async () => {
-    await bookStore.getBooks()
+    // await bookStore.getBooks()
     await bookStore.getCategories()
     
     // 초기 데이터 로드

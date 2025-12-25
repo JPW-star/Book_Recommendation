@@ -110,7 +110,7 @@ const formatDate = (dateString) => {
 .book-author {
     margin: 0;
     font-size: 1.1rem;
-    color: #3498db;
+    color: #4a7c5a;
     font-weight: 600;
 }
 

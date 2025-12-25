@@ -19,7 +19,7 @@
                 </svg>
             </div>
         </div>
-        
+
         <div class="hero__container">
             <div class="hero__content">
                 <!-- Main Heading -->

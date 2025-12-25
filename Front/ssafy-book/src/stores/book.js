@@ -6,18 +6,16 @@ import { useAccountStore } from "@/stores/accounts";
 export const useBookStore = defineStore("book", () => {
   const books = ref([]);
   const topBooks = ref([]);
+  const featuredBooks = ref([]); // Re-added
   const categories = ref([]);
   const accountStore = useAccountStore()
   const BASE_URL = "http://127.0.0.1:8000/api/v1/books";
 
   const getBooks = function () {
-
     const headers = {}
-
     if (accountStore.token) {
       headers.Authorization = `Token ${accountStore.token}`
     }
-
     axios({
       method: "get",
       url: `${BASE_URL}/`,
@@ -40,6 +38,17 @@ export const useBookStore = defineStore("book", () => {
       .catch((err) => console.log(err.response.data));
   };
 
+  const getFeaturedBooks = function () { // Re-added
+    axios({
+      method: "get",
+      url: `${BASE_URL}/featured/`,
+    })
+      .then((res) => {
+        featuredBooks.value = res.data;
+      })
+      .catch((err) => console.log(err.response.data));
+  };
+
   const getCategories = function () {
     axios({
       method: "get",
@@ -53,10 +62,12 @@ export const useBookStore = defineStore("book", () => {
   return {
     books,
     topBooks,
+    featuredBooks, // Re-added
     categories,
     BASE_URL,
     getBooks,
     getTopBooks,
+    getFeaturedBooks, // Re-added
     getCategories,
   };
 });

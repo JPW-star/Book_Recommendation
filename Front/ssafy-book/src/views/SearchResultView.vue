@@ -26,16 +26,23 @@
 
                 <!-- 검색 결과 목록 -->
                 <div v-else class="books-grid">
-                    <article v-for="book in filteredBooks" :key="book.id" class="book-card">
-                        <div class="book-image-wrapper">
-                            <img :src="book.cover" :alt="book.title" class="book-image">
-                            <div class="image-overlay"></div>
-                        </div>
-                        <div class="book-details">
-                            <h3 class="book-title">{{ book.title }}</h3>
-                            <p class="book-author">{{ book.author }}</p>
-                        </div>
-                    </article>
+                    <RouterLink 
+                        v-for="book in filteredBooks" 
+                        :key="book.id" 
+                        :to="{ name: 'bookDetail', params: { id: book.id } }"
+                        class="book-card-link"
+                    >
+                        <article class="book-card">
+                            <div class="book-image-wrapper">
+                                <img :src="book.cover" :alt="book.title" class="book-image">
+                                <div class="image-overlay"></div>
+                            </div>
+                            <div class="book-details">
+                                <h3 class="book-title">{{ book.title }}</h3>
+                                <p class="book-author">{{ book.author }}</p>
+                            </div>
+                        </article>
+                    </RouterLink>
                 </div>
             </main>
         </div>
@@ -213,6 +220,12 @@ const filteredBooks = computed(() => {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 32px;
     padding: 20px 0;
+}
+
+.book-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
 }
 
 .book-card {

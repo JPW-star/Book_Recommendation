@@ -66,6 +66,7 @@
                 <!-- Features -->
                 <div class="hero__features">
                     <div class="hero__feature">
+                        <div class="hero__feature-bg"></div>
                         <div class="hero__feature-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M9 11H1v3h8v3l3-4-3-4v2z" />
@@ -73,13 +74,13 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">AI-Powered Curation</h3>
-                            <p class="hero__feature-text">Smart recommendations based on your reading history and
-                                preferences</p>
+                            <h3 class="hero__feature-title">AI 맞춤형 큐레이션</h3>
+                            <p class="hero__feature-text">나의 독서 취향을 분석해 취향 저격 도서를 추천해 드립니다.</p>
                         </div>
                     </div>
 
                     <div class="hero__feature">
+                        <div class="hero__feature-bg"></div>
                         <div class="hero__feature-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -89,13 +90,13 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">Reading Community</h3>
-                            <p class="hero__feature-text">Connect with fellow readers and discover books through shared
-                                threads</p>
+                            <h3 class="hero__feature-title">함께 읽는 즐거움</h3>
+                            <p class="hero__feature-text">같은 책을 읽은 사람들과 스레드로 소통하며 생각을 나눠보세요.</p>
                         </div>
                     </div>
 
                     <div class="hero__feature">
+                        <div class="hero__feature-bg"></div>
                         <div class="hero__feature-icon">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path
@@ -104,9 +105,8 @@
                             </svg>
                         </div>
                         <div class="hero__feature-content">
-                            <h3 class="hero__feature-title">Personal Library</h3>
-                            <p class="hero__feature-text">Build and organize your reading garden with bookmarks and
-                                collections</p>
+                            <h3 class="hero__feature-title">나만의 독서 정원</h3>
+                            <p class="hero__feature-text">인상 깊은 구절과 서평을 기록하여 나만의 서재를 가꿔보세요.</p>
                         </div>
                     </div>
                 </div>
@@ -426,32 +426,55 @@ const top3Books = computed(() => {
 .hero__features {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
     margin-top: 32px;
 }
 
 .hero__feature {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 16px;
-    padding: 16px 0;
+    padding: 16px 20px;
+    position: relative;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    transition: var(--transition-smooth);
+    overflow: hidden;
+    cursor: default;
+}
+
+.hero__feature:hover {
+    background: rgba(255, 255, 255, 0.7);
+    transform: translateX(8px);
+    box-shadow: var(--shadow-soft);
+    border-color: rgba(255, 255, 255, 0.9);
 }
 
 .hero__feature-icon {
-    width: 40px;
-    height: 40px;
-    background: var(--color-garden-100);
-    border-radius: 10px;
+    width: 44px;
+    height: 44px;
+    background: white;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--color-garden-600);
     flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(47, 79, 58, 0.06);
+    transition: var(--transition-smooth);
+}
+
+.hero__feature:hover .hero__feature-icon {
+    background: var(--color-garden-600);
+    color: white;
+    transform: scale(1.1) rotate(-5deg);
 }
 
 .hero__feature-icon svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
 }
 
 .hero__feature-content {
@@ -460,16 +483,18 @@ const top3Books = computed(() => {
 
 .hero__feature-title {
     font-size: 16px;
-    font-weight: 600;
-    color: var(--color-garden-800);
-    margin-bottom: 4px;
+    font-weight: 700;
+    color: var(--color-garden-900);
+    margin-bottom: 2px;
+    letter-spacing: -0.01em;
 }
 
 .hero__feature-text {
     font-size: 14px;
-    color: var(--color-garden-600);
-    line-height: 1.5;
-    opacity: 0.9;
+    color: var(--color-garden-700);
+    line-height: 1.4;
+    opacity: 0.85;
+    font-weight: 500;
 }
 
 /* Visual Elements */

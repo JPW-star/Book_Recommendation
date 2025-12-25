@@ -64,7 +64,7 @@ const formatDate = (dateString) => {
 .result-card:hover {
     transform: translateY(-4px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    border-color: #3498db;
+    border-color: #4a7c5a;
 }
 
 .book-cover {
@@ -110,7 +110,7 @@ const formatDate = (dateString) => {
 .book-author {
     margin: 0;
     font-size: 1.1rem;
-    color: #3498db;
+    color: #4a7c5a;
     font-weight: 600;
 }
 
@@ -119,7 +119,7 @@ const formatDate = (dateString) => {
     padding: 16px;
     background: linear-gradient(135deg, #e8f4fd 0%, #f0f8ff 100%);
     border-radius: 12px;
-    border-left: 4px solid #3498db;
+    border-left: 4px solid #4a7c5a;
 }
 
 .recommendation-label {

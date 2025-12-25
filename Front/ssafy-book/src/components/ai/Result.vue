@@ -1,9 +1,6 @@
 <template>
-    <div class="container">
-        <h1>AI 결과</h1>
-        <div v-if="results">
-            <ResultItem v-for="(result, index) in results" :key="index" :result="result" />
-        </div>
+    <div v-if="results" class="box">
+        <ResultItem v-for="(result, index) in results" :key="index" :result="result" />
     </div>
 </template>
 
@@ -19,4 +16,8 @@ const results = computed(() => {
 })
 </script>
 
-<style scoped></style>
+<style scoped>
+    .box{
+        padding: 20px;
+    }
+</style>

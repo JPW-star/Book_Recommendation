@@ -62,7 +62,7 @@
             <!-- Submit Button -->
             <div class="form-actions">
                 <input type="reset" value="초기화" class="btn btn-reset" @click.prevent="resetForm">
-                <input type="submit" value="제출" class="btn btn-submit">
+                <input type="submit" value="추천 받기" class="btn btn-submit">
             </div>
         </form>
     </div>
@@ -212,8 +212,8 @@ h2 {
 
 .form-select:focus {
     outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+    border-color: #4a7c5a;
+    box-shadow: 0 0 0 3px rgba(74, 124, 90, 0.1);
 }
 
 .mood-grid {
@@ -234,13 +234,13 @@ h2 {
 }
 
 .mood-btn:hover {
-    border-color: #3498db;
+    border-color: #4a7c5a;
     background: #f8f9fa;
 }
 
 .mood-btn.active {
-    border-color: #3498db;
-    background: #3498db;
+    border-color: #4a7c5a;
+    background: #4a7c5a;
     color: white;
     font-weight: 600;
 }
@@ -263,9 +263,9 @@ h2 {
 }
 
 .show-more-btn:hover {
-    border-color: #3498db;
+    border-color: #4a7c5a;
     background: #f8f9fa;
-    color: #3498db;
+    color: #4a7c5a;
 }
 
 .show-more-btn .arrow {
@@ -315,12 +315,12 @@ h2 {
 }
 
 .difficulty-option:hover {
-    border-color: #3498db;
+    border-color: #4a7c5a;
     background: #f8f9fa;
 }
 
 .difficulty-option.selected {
-    border-color: #3498db;
+    border-color: #4a7c5a;
     background: #e8f4fd;
 }
 
@@ -337,7 +337,7 @@ h2 {
 
 .difficulty-option.selected .difficulty-label {
     font-weight: 600;
-    color: #3498db;
+    color: #4a7c5a;
 }
 
 .difficulty-level {
@@ -354,7 +354,7 @@ h2 {
 }
 
 .difficulty-option.selected .difficulty-level {
-    background: #3498db;
+    background: #4a7c5a;
     color: white;
 }
 
@@ -371,8 +371,8 @@ h2 {
 
 .form-textarea:focus {
     outline: none;
-    border-color: #3498db;
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.1);
+    border-color: #4a7c5a;
+    box-shadow: 0 0 0 3px rgba(74, 124, 90, 0.1);
 }
 
 .form-textarea::placeholder {
@@ -407,14 +407,14 @@ h2 {
 }
 
 .btn-submit {
-    background: #3498db;
+    background: #4a7c5a;
     color: white;
 }
 
 .btn-submit:hover {
-    background: #2980b9;
+    background: #3d6a4b;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+    box-shadow: 0 4px 12px rgba(74, 124, 90, 0.3);
 }
 
 @media (max-width: 768px) {

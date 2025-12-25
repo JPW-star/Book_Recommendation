@@ -58,7 +58,7 @@
                                     <rect x="3" y="14" width="7" height="7" />
                                 </svg>
                             </span>
-                            <span class="hero__cta-text">Browse Categories</span>
+                            <span class="hero__cta-text">카테고리 보기</span>
                         </RouterLink>
                     </div>
                 </div>
@@ -317,7 +317,7 @@ const top3Books = computed(() => {
     font-family: 'Playfair Display', Georgia, serif;
     font-size: clamp(2.5rem, 5vw, 4rem);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.3;
     color: var(--color-garden-900);
     margin-bottom: 24px;
     letter-spacing: -0.02em;

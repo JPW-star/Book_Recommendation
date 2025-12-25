@@ -131,6 +131,27 @@ const starRates = computed(() => {
     pointer-events: none;
 }
 
+.bestseller-wrapper::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-image: 
+        /* 배경 책들 */
+        linear-gradient(45deg, transparent 30px, rgba(74, 124, 90, 0.1) 30px, rgba(74, 124, 90, 0.1) 35px, transparent 35px),
+        linear-gradient(-45deg, transparent 25px, rgba(143, 184, 154, 0.08) 25px, rgba(143, 184, 154, 0.08) 30px, transparent 30px),
+        linear-gradient(135deg, transparent 20px, rgba(106, 157, 120, 0.06) 20px, rgba(106, 157, 120, 0.06) 25px, transparent 25px),
+        linear-gradient(-135deg, transparent 35px, rgba(184, 209, 190, 0.05) 35px, rgba(184, 209, 190, 0.05) 40px, transparent 40px);
+    background-size: 150px 200px, 120px 180px, 180px 220px, 200px 160px;
+    background-position: 5% 15%, 85% 25%, 25% 75%, 75% 85%;
+    background-repeat: no-repeat;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 1;
+}
+
 .container {
     max-width: 1440px;
     margin: 0 auto;

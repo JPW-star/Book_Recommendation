@@ -54,21 +54,7 @@ const likeBooks = function (book) {
     overflow: hidden;
 }
 
-.book-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, #4a7c5a 0%, #6a9d78 50%, #8fb89a 100%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
 
-.book-card:hover::before {
-    opacity: 1;
-}
 
 .book-card:hover {
     transform: translateY(-12px);

@@ -4,6 +4,7 @@
         <div class="profile-bg-elements">
             <div class="bg-circle bg-circle--1"></div>
             <div class="bg-circle bg-circle--2"></div>
+            <CherryBlossoms />
         </div>
 
         <div class="profile-container">
@@ -21,6 +22,7 @@
 <script setup>
 import User from '@/components/Profile/User.vue';
 import Static from '@/components/Profile/Static.vue';
+import CherryBlossoms from '@/components/Profile/CherryBlossoms.vue';
 import { useUserStore } from '@/stores/user';
 import { useThreadStore } from '@/stores/thread';
 import { useAccountStore } from '@/stores/accounts';

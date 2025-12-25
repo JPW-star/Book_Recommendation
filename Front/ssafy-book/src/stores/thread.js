@@ -93,6 +93,8 @@ export const useThreadStore = defineStore("thread", () => {
       },
     })
       .then((res) => {
+        // 스레드 생성 후 새 뱃지 확인
+        userStore.showBadge();
         router.push({ name: "thread" });
       })
       .catch((err) => console.log(err.response.data));

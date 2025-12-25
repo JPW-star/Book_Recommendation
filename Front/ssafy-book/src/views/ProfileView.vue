@@ -5,7 +5,6 @@
                 <User :username="profileUser" />
                 <div class="btns">
                     <RouterLink :to="{ name: 'updateAccount', params: { name: profileUser } }">회원정보 수정</RouterLink>
-                    <RouterLink :to="{ name: 'deleteAccount', params: { name: profileUser } }">회원탈퇴</RouterLink>
                 </div>
             </div>
 
@@ -19,8 +18,8 @@
 </template>
 
 <script setup>
-import User from '@/components/Profile.vue/User.vue';
-import Static from '@/components/Profile.vue/Static.vue';
+import User from '@/components/Profile/User.vue';
+import Static from '@/components/Profile/Static.vue';
 import { useUserStore } from '@/stores/user';
 import { useThreadStore } from '@/stores/thread';
 import { useAccountStore } from '@/stores/accounts';

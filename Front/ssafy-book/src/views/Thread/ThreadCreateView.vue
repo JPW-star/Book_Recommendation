@@ -51,10 +51,12 @@
 import { onMounted, ref, computed } from 'vue';
 import { useThreadStore } from '@/stores/thread';
 import { useBookStore } from '@/stores/book';
+import { useUserStore } from '@/stores/user';
 import { useRoute, onBeforeRouteLeave } from 'vue-router';
 
 const threadStore = useThreadStore()
 const bookStore = useBookStore()
+const userStore = useUserStore()
 const route = useRoute()
 
 const title = ref('')
@@ -64,6 +66,11 @@ const isSubmitting = ref(false)
 
 onMounted(() => {
     bookStore.getBooks()
+    userStore.getUser()
+})
+
+const user = computed(() => {
+    return userStore.user
 })
 
 const book = computed(() => {
@@ -74,7 +81,6 @@ const book = computed(() => {
 
 const createThread = function () {
     isSubmitting.value = true
-    console.log(isSubmitting.value)
     const payload = {
         title: title.value,
         content: content.value,

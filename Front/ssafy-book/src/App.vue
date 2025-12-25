@@ -3,6 +3,7 @@
     <Header />
     <RouterView />
     <Footer />
+    <BadgeAchievementModal />
   </div>
 </template>
 
@@ -12,6 +13,7 @@ import { RouterView } from 'vue-router';
 import Footer from './components/Footer.vue';
 import { useBookStore } from './stores/book';
 import { onMounted } from 'vue';
+import BadgeAchievementModal from './components/Profile/BadgeAchievementModal.vue';
 
 const bookStore = useBookStore()
 

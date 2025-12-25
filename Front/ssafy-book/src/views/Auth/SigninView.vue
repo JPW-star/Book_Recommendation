@@ -20,7 +20,7 @@
                     <div class="form-group">
                         <label>비밀번호</label>
                         <input type="password" placeholder="비밀번호를 입력하세요" v-model.trim="password" class="input-field">
-                        <RouterLink :to="{ name: 'main' }" class="forgot-password">비밀번호를 잊으셨나요?</RouterLink>
+                        <!-- <RouterLink :to="{ name: 'main' }" class="forgot-password">비밀번호를 잊으셨나요?</RouterLink> -->
                     </div>
 
                     <button type="submit" class="submit-button">로그인</button>

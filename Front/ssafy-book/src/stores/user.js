@@ -12,6 +12,8 @@ export const useUserStore = defineStore(
     const userStore = useUserStore();
     const router = useRouter();
     const user = ref(null);
+    const isBadgeModalOpen = ref(false);
+    const newlyAcquiredBadge = ref(null);
 
     const getUser = function () {
       const headers = {};
@@ -26,6 +28,7 @@ export const useUserStore = defineStore(
       })
         .then((res) => {
           user.value = res.data;
+          showBadge();
         })
         .catch((err) => {
           console.log(err.response.data);
@@ -102,11 +105,17 @@ export const useUserStore = defineStore(
               notification.type === "BADGE_ACQUIRED" && !notification.is_read
           );
 
-          // 새 뱃지가 있으면 alert 띄우기
-          unreadBadgeNotifications.forEach((notification) => {
-            alert(
-              `🎉 축하합니다! 새로운 뱃지를 획득했습니다: ${notification.payload}`
-            );
+          // 새 뱃지가 있으면 모달 띄우기 (여러 개일 경우 첫 번째 것만 우선 처리)
+          if (unreadBadgeNotifications.length > 0) {
+            const notification = unreadBadgeNotifications[0];
+
+            // 모달에 표시할 데이터 설정
+            newlyAcquiredBadge.value = {
+              id: notification.id,
+              name: notification.payload, // 백엔드에서 뱃지 이름을 보내준다고 가정 (혹은 코드)
+              type: notification.type
+            };
+            isBadgeModalOpen.value = true;
 
             // 알림 읽음 처리
             axios({
@@ -118,14 +127,30 @@ export const useUserStore = defineStore(
             }).catch((err) => {
               console.log("알림 읽음 처리 오류:", err.response?.data || err);
             });
-          });
+          }
         })
         .catch((err) => {
           console.log("뱃지 확인 오류:", err.response?.data || err);
         });
     };
 
-    return { BASE_URL, likeBooks, likeThread, getUser, user, showBadge };
+    const closeBadgeModal = function () {
+      isBadgeModalOpen.value = false;
+      newlyAcquiredBadge.value = null;
+      // 추가적으로 남아있는 알림이 있는지 확인하고 싶다면 여기서 showBadge()를 다시 호출할 수도 있음
+    };
+
+    return {
+      BASE_URL,
+      likeBooks,
+      likeThread,
+      getUser,
+      user,
+      showBadge,
+      isBadgeModalOpen,
+      newlyAcquiredBadge,
+      closeBadgeModal
+    };
   },
   { persist: true }
 );

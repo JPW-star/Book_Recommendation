@@ -1,17 +1,18 @@
 <template>
     <div class="profile-view">
+        <!-- Background Elements -->
+        <div class="profile-bg-elements">
+            <div class="bg-circle bg-circle--1"></div>
+            <div class="bg-circle bg-circle--2"></div>
+        </div>
+
         <div class="profile-container">
             <div v-if="profileUser" class="user-section">
                 <User :username="profileUser" />
-                <div class="btns">
-                    <RouterLink :to="{ name: 'updateAccount', params: { name: profileUser } }">회원정보 수정</RouterLink>
-                </div>
             </div>
 
-            <div class="content-section">
-                <div v-if="userStore.user && userStore.user.username === profileUser">
-                    <Static />
-                </div>
+            <div class="content-section" v-if="userStore.user && userStore.user.username === profileUser">
+                <Static />
             </div>
         </div>
     </div>
@@ -23,7 +24,7 @@ import Static from '@/components/Profile/Static.vue';
 import { useUserStore } from '@/stores/user';
 import { useThreadStore } from '@/stores/thread';
 import { useAccountStore } from '@/stores/accounts';
-import { onMounted, computed, watch, ref } from 'vue';
+import { onMounted, computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 const userStore = useUserStore()
@@ -42,12 +43,11 @@ watch(
         if (!accountStore.isLogin || !accountStore.token || !user || !user.username) {
             return
         }
-
         if (route.params.name === user.username) {
             threadStore.getMyThreads()
         }
     },
-    { immediate: true } // user가 변경될 때만 실행
+    { immediate: true }
 )
 
 const profileUser = computed(() => {
@@ -58,76 +58,63 @@ const profileUser = computed(() => {
 <style scoped>
 .profile-view {
     min-height: 100vh;
-    background: linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%);
-    padding: 40px 20px;
+    background: linear-gradient(135deg, #fdfcf8 0%, #f3ede0 100%);
+    padding: 120px 20px 60px;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* Background Elements */
+.profile-bg-elements {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bg-circle {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(40px);
+    opacity: 0.6;
+}
+
+.bg-circle--1 {
+    width: 500px;
+    height: 500px;
+    background: #e8dcc6;
+    top: -100px;
+    right: -100px;
+}
+
+.bg-circle--2 {
+    width: 400px;
+    height: 400px;
+    background: #b8d1be;
+    bottom: 50px;
+    left: -100px;
 }
 
 .profile-container {
-    max-width: 1200px;
+    max-width: 1000px;
     margin: 0 auto;
-}
-
-.user-section {
-    margin-bottom: 30px;
-}
-
-.btns {
+    position: relative;
+    z-index: 10;
     display: flex;
-    gap: 15px;
-    margin-top: 20px;
-    justify-content: center;
+    flex-direction: column;
+    gap: 30px;
+    width: 100%;
 }
 
-.btns a {
-    padding: 12px 28px;
-    border-radius: 12px;
-    font-size: 0.95rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-.btns a:first-child {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-}
-
-.btns a:first-child:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-}
-
-.btns a:last-child {
-    background: white;
-    color: #dc3545;
-    border: 2px solid #dc3545;
-}
-
-.btns a:last-child:hover {
-    background: #dc3545;
-    color: white;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
-}
-
+.user-section,
 .content-section {
     width: 100%;
+    min-width: 0;
 }
 
 @media (max-width: 768px) {
     .profile-view {
-        padding: 20px 10px;
-    }
-
-    .btns {
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    .btns a {
-        width: 100%;
-        text-align: center;
+        padding: 100px 15px 40px;
     }
 }
 </style>

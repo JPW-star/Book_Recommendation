@@ -1,29 +1,33 @@
 <template>
     <div class="static-container">
-        <h1>통계</h1>
-
-        <div class="calendar-section">
+        <!-- Left: Calendar Card -->
+        <div class="calendar-section card-base">
             <div class="calendar-header">
-                <button @click="prevMonth" class="nav-btn">◀</button>
+                <button @click="prevMonth" class="nav-btn" aria-label="Previous month">◀</button>
                 <h2>{{ currentYear }}년 {{ currentMonth + 1 }}월</h2>
-                <button @click="nextMonth" class="nav-btn">▶</button>
+                <button @click="nextMonth" class="nav-btn" aria-label="Next month">▶</button>
             </div>
 
-            <div class="calendar">
-                <div class="weekday" v-for="day in weekdays" :key="day">{{ day }}</div>
-                <div v-for="date in calendarDates" :key="date.key" :class="['date-cell', {
-                    'empty': date.isEmpty,
-                    'today': date.isToday,
-                    'has-thread': date.threadCount > 0,
-                    'selected': date.isSelected
-                }]" @click="selectDate(date)">
-                    <span class="date-number">{{ date.day }}</span>
-                    <span v-if="date.threadCount > 0" class="thread-badge">{{ date.threadCount }}</span>
+            <div class="calendar-content">
+                <div class="calendar-grid">
+                    <div class="weekday" v-for="day in weekdays" :key="day">{{ day }}</div>
+                    <div v-for="date in calendarDates" :key="date.key" :class="['date-cell', {
+                        'empty': date.isEmpty,
+                        'today': date.isToday,
+                        'has-thread': date.threadCount > 0,
+                        'selected': date.isSelected
+                    }]" @click="selectDate(date)">
+                        <span class="date-number" v-if="!date.isEmpty">{{ date.day }}</span>
+                        <span v-if="date.threadCount > 0" class="thread-badge">{{ date.threadCount }}</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <Thread :selectedDate="selectedDate" />
+        <!-- Right: Thread Card -->
+        <div class="thread-section card-base">
+            <Thread :selectedDate="selectedDate" />
+        </div>
     </div>
 </template>
 
@@ -63,36 +67,26 @@ const nextMonth = () => {
 
 const calendarDates = computed(() => {
     const firstDay = new Date(currentYear.value, currentMonth.value, 1);
-    // day에 0주면 지난달 마지막 날
     const lastDay = new Date(currentYear.value, currentMonth.value + 1, 0);
     const today = new Date();
 
     const dates = [];
-
-    // 첫 주 빈 칸 추가
     for (let i = 0; i < firstDay.getDay(); i++) {
         dates.push({ isEmpty: true, key: `empty-${i}` });
     }
 
-    // 날짜 추가
     for (let day = 1; day <= lastDay.getDate(); day++) {
         const dateStr = `${currentYear.value}-${String(currentMonth.value + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const threadCount = threadStore.myThreads.filter(thread =>
             thread.created_at && thread.created_at.startsWith(dateStr)
         ).length;
 
-        const isToday = today.getFullYear() === currentYear.value &&
-            today.getMonth() === currentMonth.value &&
-            today.getDate() === day;
-
-        const isSelected = selectedDate.value === dateStr;
-
         dates.push({
             day,
             dateStr,
             threadCount,
-            isToday,
-            isSelected,
+            isToday: today.getFullYear() === currentYear.value && today.getMonth() === currentMonth.value && today.getDate() === day,
+            isSelected: selectedDate.value === dateStr,
             isEmpty: false,
             key: `date-${day}`
         });
@@ -110,25 +104,29 @@ const selectDate = (date) => {
 <style scoped>
 .static-container {
     width: 100%;
+    display: grid;
+    grid-template-columns: 550px 1fr;
+    grid-template-rows: 580px;
+    /* Consistently fixed height */
+    gap: 30px;
+    align-items: stretch;
 }
 
-h1 {
-    font-size: 2rem;
-    font-weight: 700;
-    color: #1a1a1a;
-    margin: 0 0 30px 0;
-    text-align: center;
+.card-base {
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(20px);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 20px 60px rgba(47, 79, 58, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .calendar-section {
-    background: white;
-    border-radius: 20px;
-    padding: 30px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    margin-bottom: 30px;
-    max-width: 700px;
-    margin-left: auto;
-    margin-right: auto;
+    display: flex;
+    flex-direction: column;
 }
 
 .calendar-header {
@@ -136,47 +134,56 @@ h1 {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 25px;
+    flex-shrink: 0;
 }
 
 .calendar-header h2 {
     margin: 0;
-    color: #1a1a1a;
-    font-size: 1.3rem;
-    font-weight: 600;
+    color: #1a2c21;
+    font-size: 1.25rem;
+    font-weight: 700;
 }
 
 .nav-btn {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
+    background: #f0f5f1;
+    color: #2f4f3a;
     border: none;
-    padding: 8px 20px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
     cursor: pointer;
-    font-size: 1rem;
-    font-weight: 500;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .nav-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    background: #dce8df;
+    transform: scale(1.1);
 }
 
-.calendar {
+.calendar-content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+}
+
+.calendar-grid {
+    width: 100%;
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 6px;
+    gap: 8px;
 }
 
 .weekday {
     text-align: center;
-    padding: 8px;
-    font-weight: 600;
-    font-size: 0.85rem;
-    color: #667eea;
-    background: #f8f9ff;
-    border-radius: 8px;
+    padding: 10px 0;
+    font-weight: 700;
+    font-size: 0.75rem;
+    color: #4a7c5a;
+    text-transform: uppercase;
 }
 
 .date-cell {
@@ -186,42 +193,41 @@ h1 {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 1.5px solid #e9ecef;
-    border-radius: 10px;
+    border-radius: 12px;
     cursor: pointer;
     transition: all 0.2s ease;
     background: white;
-    min-height: 50px;
+    border: 1.5px solid #f0f5f1;
 }
 
 .date-cell.empty {
+    background: transparent;
     border: none;
     cursor: default;
-    background: transparent;
 }
 
 .date-cell:not(.empty):hover {
-    border-color: #667eea;
+    border-color: #6a9d78;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+    box-shadow: 0 4px 12px rgba(47, 79, 58, 0.1);
 }
 
 .date-cell.today {
-    background: linear-gradient(135deg, #e8f4fd 0%, #d4e9ff 100%);
-    border-color: #667eea;
+    background: #f0f5f1;
+    border-color: #6a9d78;
+    color: #1a2c21;
     font-weight: 700;
 }
 
 .date-cell.has-thread {
-    background: linear-gradient(135deg, #fff9e6 0%, #ffe9b3 100%);
-    border-color: #ffc107;
+    background: #fcfdfc;
 }
 
 .date-cell.selected {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-color: #667eea;
-    color: white;
-    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    background: #2f4f3a !important;
+    border-color: #2f4f3a !important;
+    color: white !important;
+    box-shadow: 0 8px 20px rgba(47, 79, 58, 0.25);
 }
 
 .date-number {
@@ -233,148 +239,34 @@ h1 {
     position: absolute;
     top: 3px;
     right: 3px;
-    background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+    background: linear-gradient(135deg, #d35400 0%, #e67e22 100%);
     color: white;
     font-size: 0.65rem;
     padding: 2px 5px;
-    border-radius: 8px;
+    border-radius: 6px;
     font-weight: 700;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    z-index: 2;
 }
 
 .date-cell.selected .thread-badge {
     background: white;
-    color: #667eea;
+    color: #2f4f3a;
 }
 
-.thread-list-section {
-    background: white;
-    border-radius: 20px;
-    padding: 30px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+.thread-section {
+    padding: 0;
+    /* Let Thread component handle padding or keep it consistent */
+    border: none;
+    background: transparent;
+    box-shadow: none;
 }
 
-.thread-list-section h3 {
-    margin-top: 0;
-    margin-bottom: 25px;
-    color: #1a1a1a;
-    font-size: 1.4rem;
-    font-weight: 700;
-    padding-bottom: 15px;
-    border-bottom: 3px solid transparent;
-    background: linear-gradient(to right, #667eea 0%, #764ba2 100%) left bottom no-repeat;
-    background-size: 100px 3px;
-}
-
-.thread-list {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-
-.thread-item {
-    padding: 20px;
-    border: 2px solid #f0f0f0;
-    border-radius: 16px;
-    transition: all 0.3s ease;
-    background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
-}
-
-.thread-item:hover {
-    border-color: #667eea;
-    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.15);
-    transform: translateY(-2px);
-}
-
-.thread-item h4 {
-    margin: 0 0 12px 0;
-    color: #1a1a1a;
-    font-size: 1.2rem;
-    font-weight: 600;
-}
-
-.thread-content {
-    color: #555;
-    margin: 12px 0;
-    line-height: 1.7;
-    font-size: 0.95rem;
-}
-
-.thread-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 15px;
-    padding-top: 15px;
-    border-top: 1px solid #e9ecef;
-    font-size: 0.9rem;
-}
-
-.thread-book {
-    color: #667eea;
-    font-weight: 600;
-}
-
-.thread-time {
-    color: #999;
-}
-
-.no-threads {
-    text-align: center;
-    padding: 60px 20px;
-    color: #aaa;
-    font-size: 1.1rem;
-}
-
-@media (max-width: 768px) {
-    .calendar-section {
-        padding: 20px;
-        max-width: 100%;
-    }
-
-    .calendar-header h2 {
-        font-size: 1.1rem;
-    }
-
-    .nav-btn {
-        padding: 6px 14px;
-        font-size: 0.9rem;
-    }
-
-    .calendar {
-        gap: 4px;
-    }
-
-    .weekday {
-        padding: 6px;
-        font-size: 0.75rem;
-    }
-
-    .date-cell {
-        min-height: 40px;
-    }
-
-    .date-number {
-        font-size: 0.85rem;
-    }
-
-    .thread-badge {
-        font-size: 0.6rem;
-        padding: 1px 4px;
-        top: 2px;
-        right: 2px;
-    }
-
-    .thread-list-section {
-        padding: 20px;
-    }
-
-    .thread-item {
-        padding: 16px;
-    }
-
-    h1 {
-        font-size: 1.6rem;
+@media (max-width: 950px) {
+    .static-container {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+        height: auto;
     }
 }
 </style>

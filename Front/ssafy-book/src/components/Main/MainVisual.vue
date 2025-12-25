@@ -166,11 +166,11 @@ import { onMounted, computed } from 'vue';
 const bookStore = useBookStore();
 
 onMounted(() => {
-    bookStore.getTopBooks()
+    bookStore.getFeaturedBooks()
 })
 
 const top3Books = computed(() => {
-    return bookStore.topBooks.slice(0, 3);
+    return bookStore.featuredBooks.slice(0, 3);
 })
 </script>
 

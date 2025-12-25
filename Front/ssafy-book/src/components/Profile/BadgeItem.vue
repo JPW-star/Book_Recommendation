@@ -1,12 +1,13 @@
 <template>
   <div class="badge-container">
     <div class="badge-icon" :class="getBadgeClass(badge.badge.code)">
-      <span class="badge-emoji">{{ getBadgeEmoji(badge.badge.code) }}</span>
+      <img v-if="getBadgeImage(badge.badge.code)" :src="getBadgeImage(badge.badge.code)" class="badge-img" />
+      <span v-else class="badge-emoji">{{ getBadgeEmoji(badge.badge.code) }}</span>
     </div>
     <div class="badge-tooltip">
       <div class="tooltip-title">{{ badge.badge.name }}</div>
       <div class="tooltip-description">{{ badge.badge.description }}</div>
-      <div class="tooltip-date">🗓️ {{ formatDate(badge.acquired_at) }}</div>
+      <div class="tooltip-date">{{ formatDate(badge.acquired_at) }}</div>
     </div>
   </div>
 </template>
@@ -14,33 +15,41 @@
 <script setup>
 import { defineProps } from 'vue';
 
+// 배지 프리미엄 이미지 임포트
+import badgeThread5 from '@/assets/badges/badge_thread_5.png';
+import badgeAttendance10 from '@/assets/badges/badge_attendance_10.png';
+
 const props = defineProps({
   badge: Object,
 });
 
-// 뱃지 코드에 따른 이모지 매핑
+// 프리미엄 이미지 매핑
+const getBadgeImage = (code) => {
+  const imageMap = {
+    'THREAD_5': badgeThread5,
+    'ATTENDANCE_10': badgeAttendance10,
+  };
+  return imageMap[code] || null;
+};
+
+// 뱃지 코드에 따른 이모지 매핑 (폴백용)
 const getBadgeEmoji = (code) => {
   const emojiMap = {
-    // 쓰레드 관련
     THREAD_1: '✍️',
     THREAD_5: '📝',
     THREAD_10: '📚',
     THREAD_50: '🏆',
-    // 좋아요 관련
     LIKE_1: '❤️',
     LIKE_10: '💕',
     LIKE_50: '💖',
     LIKE_100: '💝',
-    // 팔로우 관련
     FOLLOWER_1: '👤',
     FOLLOWER_10: '👥',
     FOLLOWER_50: '🌟',
     FOLLOWER_100: '⭐',
-    // 책 관련
     BOOK_1: '📖',
     BOOK_10: '📗',
     BOOK_50: '📘',
-    // 기타
     FIRST_LOGIN: '🎉',
     PROFILE_COMPLETE: '✨',
   };
@@ -49,6 +58,7 @@ const getBadgeEmoji = (code) => {
 
 // 뱃지 코드에 따른 색상 클래스
 const getBadgeClass = (code) => {
+  if (getBadgeImage(code)) return 'badge-premium';
   if (code?.includes('THREAD')) return 'badge-thread';
   if (code?.includes('LIKE')) return 'badge-like';
   if (code?.includes('FOLLOWER')) return 'badge-follower';
@@ -76,27 +86,42 @@ const formatDate = (dateString) => {
 }
 
 .badge-icon {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: all 0.3s ease;
-  border: 3px solid transparent;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border: 2px solid transparent;
+  overflow: hidden;
+  background: white;
 }
 
 .badge-icon:hover {
-  transform: scale(1.15) rotate(5deg);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transform: translateY(-5px) scale(1.1);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+.badge-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .badge-emoji {
   font-size: 28px;
 }
 
-/* 뱃지 종류별 색상 */
+/* 프리미엄 배지 전용 */
+.badge-premium {
+  border-color: rgba(255, 255, 255, 0.8);
+  background: transparent;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+/* 뱃지 종류별 색상 (이모지용) */
 .badge-thread {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   border-color: #8b5cf6;
@@ -128,7 +153,7 @@ const formatDate = (dateString) => {
   bottom: calc(100% + 12px);
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(30, 30, 30, 0.95);
+  background: rgba(30, 48, 36, 0.95);
   color: white;
   padding: 12px 16px;
   border-radius: 12px;
@@ -138,8 +163,9 @@ const formatDate = (dateString) => {
   visibility: hidden;
   transition: all 0.3s ease;
   z-index: 100;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
   backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .badge-tooltip::after {
@@ -149,7 +175,7 @@ const formatDate = (dateString) => {
   left: 50%;
   transform: translateX(-50%);
   border: 8px solid transparent;
-  border-top-color: rgba(30, 30, 30, 0.95);
+  border-top-color: rgba(30, 48, 36, 0.95);
 }
 
 .badge-container:hover .badge-tooltip {

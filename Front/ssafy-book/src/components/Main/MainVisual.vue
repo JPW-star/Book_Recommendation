@@ -111,11 +111,14 @@
 
             <!-- Visual Elements -->
             <div class="hero__visual">
+                <div class="hero__light-rays"></div>
+
                 <div class="hero__books">
-                    <!-- Real book cards -->
+                    <!-- Real book cards with Glassmorphism tags -->
                     <div v-for="(book, index) in top3Books" :key="book.id"
                         :class="`hero__book-card hero__book-card--${index + 1}`"
                         @click="$router.push({ name: 'bookDetail', params: { id: book.id } })">
+
                         <div class="hero__book-cover">
                             <img :src="book.cover" :alt="book.title" />
                             <div class="hero__book-overlay">
@@ -124,34 +127,27 @@
                                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
                                         <circle cx="12" cy="12" r="3" />
                                     </svg>
-                                    <span>View Details</span>
+                                    <span>상세 보기</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Background abstract books (fewer) -->
-                    <div class="hero__bg-book hero__bg-book--1">
-                        <div class="hero__bg-book-spine"></div>
-                        <div class="hero__bg-book-pages"></div>
+                    <!-- Enhanced Floating Elements (Particles & Leaves) -->
+                    <div class="hero__particles">
+                        <div v-for="n in 12" :key="n" :class="`hero__particle hero__particle--${n}`"></div>
                     </div>
-                    <div class="hero__bg-book hero__bg-book--2">
-                        <div class="hero__bg-book-spine"></div>
-                        <div class="hero__bg-book-pages"></div>
-                    </div>
-                    <div class="hero__bg-book hero__bg-book--3">
-                        <div class="hero__bg-book-spine"></div>
-                        <div class="hero__bg-book-pages"></div>
-                    </div>
-                </div>
 
-                <!-- Floating elements -->
-                <div class="hero__floating-elements">
-                    <div class="hero__floating-element hero__floating-element--1">✨</div>
-                    <div class="hero__floating-element hero__floating-element--2">🌸</div>
-                    <div class="hero__floating-element hero__floating-element--3">🌿</div>
-                    <div class="hero__floating-element hero__floating-element--4">☘️</div>
-                    <div class="hero__floating-element hero__floating-element--5">🌼</div>
+                    <div class="hero__floating-ornaments">
+                        <svg class="hero__ornament hero__ornament--1" viewBox="0 0 24 24" fill="currentColor">
+                            <path
+                                d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,11 11,8.5 17,8Z" />
+                        </svg>
+                        <svg class="hero__ornament hero__ornament--2" viewBox="0 0 24 24" fill="currentColor">
+                            <path
+                                d="M17,8C8,10 5.9,16.17 3.82,21.34L5.71,22L6.66,19.7C7.14,19.87 7.64,20 8,20C19,20 22,3 22,3C21,5 14,5.25 9,6.25C4,7.25 2,11.5 2,13.5C2,15.5 3.75,17.25 3.75,17.25C7,11 11,8.5 17,8Z" />
+                        </svg>
+                    </div>
                 </div>
             </div>
         </div>
@@ -509,20 +505,42 @@ const top3Books = computed(() => {
     left: 5%;
     animation-delay: 0s;
     z-index: 3;
+    transform: rotate(-4deg);
 }
 
 .hero__book-card--2 {
-    top: 60%;
-    left: 35%;
+    top: 55%;
+    left: 30%;
     animation-delay: -1.3s;
-    z-index: 2;
+    z-index: 5;
+    transform: rotate(2deg);
 }
 
 .hero__book-card--3 {
     top: 15%;
-    right: 8%;
+    right: 5%;
     animation-delay: -2.6s;
-    z-index: 3;
+    z-index: 4;
+    transform: rotate(6deg);
+}
+
+.hero__book-tag {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    z-index: 10;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+    white-space: nowrap;
 }
 
 .hero__book-cover {
@@ -543,7 +561,7 @@ const top3Books = computed(() => {
 }
 
 .hero__book-card:hover .hero__book-cover img {
-    transform: scale(1.02);
+    transform: scale(1.05);
 }
 
 /* Book Hover Overlay */
@@ -553,7 +571,7 @@ const top3Books = computed(() => {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(47, 79, 58, 0.9);
+    background: rgba(47, 79, 58, 0.8);
     backdrop-filter: blur(4px);
     display: flex;
     align-items: center;
@@ -586,146 +604,189 @@ const top3Books = computed(() => {
 .hero__book-overlay-content span {
     font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.5px;
 }
 
-/* Background Abstract Books */
-.hero__bg-book {
+/* Light Rays Effect */
+.hero__light-rays {
     position: absolute;
-    width: 35px;
-    height: 50px;
-    border-radius: 4px 6px 6px 4px;
-    box-shadow: var(--shadow-soft);
-    transition: var(--transition-gentle);
-    animation: bookFloat 3s ease-in-out infinite;
-    opacity: 0.3;
+    top: -20%;
+    right: -10%;
+    width: 120%;
+    height: 140%;
+    background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.3) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 2;
+    mask-image: linear-gradient(45deg, transparent 20%, #000 50%, transparent 80%);
+    animation: raysMove 10s ease-in-out infinite alternate;
 }
 
-.hero__bg-book--1 {
-    top: 85%;
-    left: 10%;
-    animation-delay: -0.5s;
-    background: linear-gradient(135deg, var(--color-garden-300) 0%, var(--color-garden-400) 100%);
-}
-
-.hero__bg-book--2 {
-    top: 60%;
-    right: 15%;
-    animation-delay: -2s;
-    background: linear-gradient(135deg, var(--color-warm-400) 0%, var(--color-warm-500) 100%);
-}
-
-.hero__bg-book--3 {
-    top: 0%;
-    left: 2%;
-    animation-delay: -2s;
-    background: linear-gradient(135deg, var(--color-warm-500) 0%, var(--color-warm-100) 100%);
-}
-
-.hero__bg-book-spine {
-    width: 6px;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.15);
-    border-radius: 0 3px 3px 0;
-    position: absolute;
-    right: 0;
-}
-
-.hero__bg-book-pages {
-    width: calc(100% - 6px);
-    height: calc(100% - 3px);
-    background: rgba(255, 255, 255, 0.9);
-    margin: 1.5px;
-    border-radius: 2px;
-}
-
-/* Floating Elements */
-.hero__floating-elements {
+/* Particles System */
+.hero__particles {
     position: absolute;
     inset: 0;
+    pointer-events: none;
+    z-index: 3;
 }
 
-.hero__floating-element {
+.hero__particle {
     position: absolute;
-    font-size: 24px;
-    animation: float 4s ease-in-out infinite;
-    z-index: 5;
+    width: 4px;
+    height: 4px;
+    background: white;
+    border-radius: 50%;
+    opacity: 0;
+    filter: blur(1px);
+    box-shadow: 0 0 10px #fff;
+    animation: particleGlow 4s ease-in-out infinite;
 }
 
-.hero__floating-element--1 {
-    top: 0%;
-    right: 25%;
+.hero__particle--1 {
+    top: 10%;
+    left: 20%;
+    animation-delay: 0s;
+}
+
+.hero__particle--2 {
+    top: 30%;
+    right: 10%;
     animation-delay: -1s;
 }
 
-.hero__floating-element--2 {
-    bottom: 15%;
-    left: 25%;
+.hero__particle--3 {
+    bottom: 20%;
+    left: 40%;
     animation-delay: -2s;
 }
 
-.hero__floating-element--3 {
-    top: 75%;
-    right: 5%;
-    animation-delay: -3s;
-}
-
-.hero__floating-element--4 {
-    top: 8%;
-    left: 0%;
+.hero__particle--4 {
+    top: 70%;
+    right: 30%;
     animation-delay: -1.5s;
-    font-size: 20px;
 }
 
-.hero__floating-element--5 {
-    top: 12%;
-    right: 45%;
+.hero__particle--5 {
+    top: 25%;
+    left: 60%;
+    animation-delay: -0.5s;
+    width: 3px;
+    height: 3px;
+}
+
+.hero__particle--6 {
+    bottom: 10%;
+    right: 50%;
+    animation-delay: -3s;
+    width: 5px;
+    height: 5px;
+}
+
+.hero__particle--7 {
+    top: 50%;
+    left: 5%;
     animation-delay: -2.5s;
-    font-size: 18px;
+}
+
+.hero__particle--8 {
+    top: 80%;
+    right: 15%;
+    animation-delay: -1.2s;
+}
+
+.hero__particle--9 {
+    top: 15%;
+    left: 85%;
+    animation-delay: -0.8s;
+}
+
+.hero__particle--10 {
+    bottom: 35%;
+    right: 75%;
+    animation-delay: -2.2s;
+}
+
+.hero__particle--11 {
+    top: 45%;
+    right: 45%;
+    animation-delay: -1.7s;
+}
+
+.hero__particle--12 {
+    bottom: 5%;
+    left: 15%;
+    animation-delay: -2.9s;
+}
+
+/* SVG Ornaments */
+.hero__floating-ornaments {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.hero__ornament {
+    position: absolute;
+    color: var(--color-garden-200);
+    opacity: 0.15;
+    filter: blur(0.5px);
+    animation: ornamentFloat 8s ease-in-out infinite;
+}
+
+.hero__ornament--1 {
+    width: 120px;
+    top: 5%;
+    right: 15%;
+    transform: rotate(45deg);
+}
+
+.hero__ornament--2 {
+    width: 80px;
+    bottom: 10%;
+    left: 5%;
+    transform: rotate(-20deg);
+    animation-direction: reverse;
 }
 
 /* Animations */
-@keyframes float {
+@keyframes raysMove {
+    0% {
+        transform: rotate(-5deg) scale(1);
+        opacity: 0.3;
+    }
+
+    100% {
+        transform: rotate(5deg) scale(1.1);
+        opacity: 0.5;
+    }
+}
+
+@keyframes particleGlow {
 
     0%,
     100% {
-        transform: translateY(0px);
+        opacity: 0;
+        transform: translateY(0) scale(0.5);
     }
 
     50% {
-        transform: translateY(-20px);
+        opacity: 0.8;
+        transform: translateY(-20px) scale(1.2);
     }
 }
 
-@keyframes sway {
+@keyframes ornamentFloat {
 
     0%,
     100% {
-        transform: rotate(0deg);
-    }
-
-    25% {
-        transform: rotate(3deg);
-    }
-
-    75% {
-        transform: rotate(-3deg);
-    }
-}
-
-@keyframes bookFloat {
-
-    0%,
-    100% {
-        transform: translateY(0px) rotate(0deg);
+        transform: translate(0, 0) rotate(0deg);
     }
 
     33% {
-        transform: translateY(-8px) rotate(1deg);
+        transform: translate(15px, -15px) rotate(5deg);
     }
 
     66% {
-        transform: translateY(-4px) rotate(-1deg);
+        transform: translate(-10px, 10px) rotate(-3deg);
     }
 }
 
@@ -733,12 +794,24 @@ const top3Books = computed(() => {
 
     0%,
     100% {
-        transform: translateY(0px);
+        transform: translateY(0px) rotate(var(--rotate, 0deg));
     }
 
     50% {
-        transform: translateY(-12px);
+        transform: translateY(-15px) rotate(calc(var(--rotate, 0deg) + 1deg));
     }
+}
+
+.hero__book-card--1 {
+    --rotate: -4deg;
+}
+
+.hero__book-card--2 {
+    --rotate: 2deg;
+}
+
+.hero__book-card--3 {
+    --rotate: 6deg;
 }
 
 /* Responsive Design */
@@ -751,17 +824,17 @@ const top3Books = computed(() => {
 
     .hero__visual {
         order: -1;
-        min-height: 300px;
+        min-height: 400px;
     }
 
     .hero__books {
-        width: 350px;
+        width: 400px;
         height: 400px;
     }
 
     .hero__book-card {
         width: 120px;
-        height: 170px;
+        height: 180px;
     }
 }
 
@@ -771,7 +844,7 @@ const top3Books = computed(() => {
     }
 
     .hero__container {
-        padding: 40px 20px;
+        padding: 40px 24px;
         gap: 40px;
     }
 
@@ -781,34 +854,6 @@ const top3Books = computed(() => {
 
     .hero__subtitle {
         font-size: 1.1rem;
-    }
-
-    .hero__cta-group {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .hero__features {
-        margin-top: 24px;
-    }
-}
-
-@media (max-width: 480px) {
-    .hero__container {
-        padding: 20px 16px;
-    }
-
-    .hero__title {
-        font-size: 2rem;
-    }
-
-    .hero__cta {
-        padding: 14px 20px;
-        font-size: 14px;
-    }
-
-    .hero__feature {
-        padding: 12px 0;
     }
 }
 </style>

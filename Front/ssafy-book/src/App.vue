@@ -10,6 +10,16 @@
 import Header from '@/components/Header.vue';
 import { RouterView } from 'vue-router';
 import Footer from './components/Footer.vue';
+import { useBookStore } from './stores/book';
+import { onMounted } from 'vue';
+
+const bookStore = useBookStore()
+
+onMounted(() => {
+  if (bookStore.books.length === 0) {
+    bookStore.getBooks()
+  }
+})
 
 
 </script>
@@ -19,6 +29,7 @@ import Footer from './components/Footer.vue';
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  word-break: keep-all
 }
 
 a {

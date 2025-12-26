@@ -97,12 +97,19 @@ def google_login_code(request):
         access_token = token_json.get('access_token')
         id_token_str = token_json.get('id_token')
         
-        # 2. ID Token에서 사용자 정보 추출
-        idinfo = id_token.verify_oauth2_token(
-            id_token_str, 
-            requests.Request(), 
-            os.getenv('GOOGLE_CLIENT_ID')
+        # 2. Access Token을 사용하여 사용자 정보 가져오기 (ID Token local verify 대신 API 사용으로 Clock Skew 해결)
+        userinfo_url = 'https://www.googleapis.com/oauth2/v3/userinfo'
+        userinfo_response = http_requests.get(
+            userinfo_url,
+            headers={'Authorization': f'Bearer {access_token}'}
         )
+        idinfo = userinfo_response.json()
+        
+        if 'error' in idinfo:
+            return Response(
+                {'error': idinfo.get('error_description', 'Failed to get user info')},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         
         email = idinfo.get('email')
         name = idinfo.get('name', '')

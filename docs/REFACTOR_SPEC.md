@@ -477,3 +477,29 @@ src/
 - 공통 예외: 도메인 오류는 `core.exceptions.ApiError(code, message, status_code=400, details=None)`, 409는 `Conflict`. unique `IntegrityError`는 409 `conflict`로 바뀐다.
 - 테스트 픽스처(`Back/conftest.py`): `api_client`, `user`, `other_user`, `staff_user`, `auth_client`(Bearer), `staff_client`, 헬퍼 `make_auth_client(user)`. 팩토리는 `core/testing/factories.py`(모든 모델, 기본 비밀번호 `DEFAULT_PASSWORD = "testpass123!"`).
 
+### 8.1 wave 2 도서·서재 (books)
+- URL 이름: `books-list`, `books-autocomplete`, `books-categories`, `books-top`, `books-featured`, `books-detail`, `books-shelf`, `shelf-list`, `users-shelf`.
+- `GET /books/`
+  - `search`: 공백으로 나눈 단어(최대 5개)를 **모두** 포함하는 책을 찾는다. 각 단어는 title, author, publisher 중 하나에 icontains로 맞으면 된다. 앞뒤 공백만 있으면 검색하지 않고, 100자를 넘으면 400이다.
+  - `category`: 숫자 id가 아니거나 없는 카테고리면 400 `validation_error`(`details.category`).
+  - `ordering`: 모르는 값은 400, 빈 값은 기본값(`-popularity`)이다. 정렬 키는 아래와 같고 마지막은 항상 id다.
+    - `-popularity`: popularity ↓, customer_review_rank ↓, pubdate ↓(null은 뒤), id ↓. `/books/top/`도 같은 순서다(커뮤니티 데이터가 없어도 의미 있는 순서).
+    - `-rating`: rating_avg ↓(별점 없는 책은 뒤), rating_count ↓, customer_review_rank ↓, id ↓
+    - `-pubdate`: pubdate ↓(null은 뒤), id ↓ / `title`: title ↑, id ↑ / `-customer_review_rank`: customer_review_rank ↓, pubdate ↓(null은 뒤), id ↓
+  - `?page_size=`는 최대 100이다(프론트는 24를 쓴다). 목록 쿼리는 BookList에 없는 `description`, `subtitle`을 defer한다.
+- `rating_avg`는 소수 1자리로 **사사오입(half-up)** 한다(3.25 → 3.3). 파이썬 `round()`의 은행가 반올림을 쓰지 않는다. 공유 `BookListSerializer`에 적용된다.
+- `GET /books/autocomplete/?q=`: q의 공백을 정리하고 50자로 자른 뒤 2자 미만이면 `[]`이다. title, author에서 찾고 순위는 title 접두 > author 접두 > title 포함 > author 포함, 그다음 customer_review_rank ↓, 짧은 제목, id 순이다. 통계 annotate 없이 쿼리 1개다.
+- `/books/top/`, `/books/featured/`, `/books/categories/`는 페이지네이션 없는 배열이다. featured는 `is_featured` 책을 인기순으로 최대 3권 주고, 3권보다 적으면 나머지를 인기순 책으로 채운다(중복 없음). featured가 없으면 인기 상위 3권이다.
+- BookDetail: `rating_distribution`은 "1"~"5" 키가 항상 있다. `my_shelf`는 비로그인이면 null이다. `threads_count`는 숨김 스레드를 빼고 센다.
+- `PUT /books/{id}/shelf/` (`books.services.upsert_shelf_entry`)
+  - 새로 담으면 201, 수정하면 200이고 본문은 `ShelfOut`이다.
+  - `status`는 필수다. `rating`(1~5), `started_at`, `finished_at`은 null을 받으며 null은 값을 지운다. **보내지 않은 필드는 저장된 값을 유지한다**(프론트는 네 필드를 항상 모두 보낸다).
+  - 날짜는 오늘(KST `timezone.localdate()`)보다 늦을 수 없다.
+  - READ: `finished_at`이 없으면 오늘 날짜를 넣는다. `started_at ≤ finished_at`은 **READ일 때만** 검사한다.
+  - WISH: `finished_at`을 함께 보내면 400이다. WISH로 바꾸면 저장된 `finished_at`을 지우고 `started_at`, `rating`은 유지한다.
+  - READ → READING: `finished_at`과 `rating`을 유지한다(다시 읽기). 그래서 READING은 시작일이 예전 완료일보다 늦어도 된다.
+  - 규칙 위반은 400 `validation_error`이고 `details`에 필드명이 들어간다.
+- `DELETE /books/{id}/shelf/`: 서재에 없으면 404다. PUT과 DELETE 모두 `transaction.atomic` 안에서 `gamification.services.on_shelf_changed(user)`를 호출한다.
+- `GET /shelf/`, `GET /users/{username}/shelf/`: `?status=`는 빈 값이면 전체, 잘못된 값이면 400이다. 정렬은 updated_at ↓, id ↓이다. username은 `accounts.selectors.get_active_user_or_404`로 찾는다(정확히 일치하는 이름을 먼저 찾고, 없으면 대소문자를 무시한다. 비활성·없는 사용자는 404).
+- 인덱스: `books/0002_shelf_book_rating_index`가 ShelfEntry `(book, rating)` 인덱스를 추가한다. `with_book_stats`의 서재·별점 서브쿼리가 커버링 인덱스로 처리되어, 서재 6만 건·스레드 8천 건 기준 인기순 첫 페이지가 200ms에서 42ms로 줄었다.
+

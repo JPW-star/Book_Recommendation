@@ -95,6 +95,9 @@ class ShelfEntry(models.Model):
             models.Index(
                 fields=["user", "status", "-updated_at"], name="books_shelf_user_status_idx"
             ),
+            # covering index for the per-book stats subqueries (shelf_count, rating_count,
+            # rating_avg in books.selectors.with_book_stats)
+            models.Index(fields=["book", "rating"], name="books_shelf_book_rating_idx"),
         ]
 
     def __str__(self):

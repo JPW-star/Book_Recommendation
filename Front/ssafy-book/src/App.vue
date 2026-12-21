@@ -10,6 +10,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import ToastHost from '@/components/common/ToastHost.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import AchievementModal from '@/components/notification/AchievementModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 
@@ -50,6 +51,7 @@ watch(
   <AppFooter />
   <ToastHost />
   <ConfirmDialog />
+  <AchievementModal v-if="auth.isLoggedIn" />
 </template>
 
 <style>

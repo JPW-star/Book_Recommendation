@@ -2,6 +2,8 @@
 
 import logging
 
+from django.http import Http404
+
 from .models import Notification
 
 logger = logging.getLogger(__name__)
@@ -56,3 +58,15 @@ def notify(
         comment=comment,
         payload=payload or {},
     )
+
+
+def mark_read(user, notification_id: int) -> None:
+    """Mark one of ``user``'s notifications read. Raises ``Http404`` for anyone else's id."""
+    matched = Notification.objects.filter(pk=notification_id, recipient=user).update(is_read=True)
+    if not matched:
+        raise Http404("No such notification for this user.")
+
+
+def mark_all_read(user) -> int:
+    """Mark every unread notification of ``user`` read. Returns how many changed."""
+    return Notification.objects.filter(recipient=user, is_read=False).update(is_read=True)

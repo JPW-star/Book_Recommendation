@@ -1,5 +1,6 @@
 """Badge output shapes (spec §4.1 ``BadgeOut``)."""
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Badge, UserBadge
@@ -15,6 +16,7 @@ class BadgeOutSerializer(serializers.ModelSerializer):
         fields = ["code", "name", "description", "icon", "acquired_at"]
         read_only_fields = fields
 
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_acquired_at(self, obj):
         value = getattr(obj, "acquired_at", None)
         return serializers.DateTimeField().to_representation(value) if value else None

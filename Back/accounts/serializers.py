@@ -3,13 +3,16 @@
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import RegexValidator
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from books.models import Category
-from books.serializers import CategoryOutSerializer
-from gamification.serializers import UserBadgeOutSerializer
+from books.serializers import CategoryOutSerializer, CategoryRefSerializer
+from gamification.serializers import BadgeOutSerializer
 
 from .models import User
+from .selectors import STATS_MIN_YEAR, badge_board
 from .services import USERNAME_RE, email_taken, register_user, username_taken
 
 DELETE_CONFIRM_PHRASE = "탈퇴"
@@ -27,10 +30,89 @@ class UserMiniSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class FollowUserSerializer(UserMiniSerializer):
+    """``UserMini + is_following`` (followers/followings lists). ``is_following`` is relative
+    to the viewer; use ``accounts.selectors.followers_queryset`` / ``followings_queryset``."""
+
+    is_following = serializers.BooleanField(read_only=True)
+
+    class Meta(UserMiniSerializer.Meta):
+        fields = [*UserMiniSerializer.Meta.fields, "is_following"]
+        read_only_fields = fields
+
+
+class RankingUserSerializer(UserMiniSerializer):
+    """``UserMini + reputation + is_following`` (``accounts.selectors.ranking_queryset``)."""
+
+    is_following = serializers.BooleanField(read_only=True)
+
+    class Meta(UserMiniSerializer.Meta):
+        fields = [*UserMiniSerializer.Meta.fields, "reputation", "is_following"]
+        read_only_fields = fields
+
+
+class FollowStateSerializer(serializers.Serializer):
+    """Response of POST/DELETE /users/<username>/follow/."""
+
+    following = serializers.BooleanField()
+    followers_count = serializers.IntegerField()
+
+
+class UserGenreCountSerializer(serializers.Serializer):
+    category = CategoryRefSerializer()
+    count = serializers.IntegerField()
+
+
+class UserShelfCountsSerializer(serializers.Serializer):
+    WISH = serializers.IntegerField()
+    READING = serializers.IntegerField()
+    READ = serializers.IntegerField()
+
+
+class UserStatsSerializer(serializers.Serializer):
+    """Shape of ``accounts.selectors.user_stats`` (GET /users/<username>/stats/)."""
+
+    year = serializers.IntegerField()
+    activity = serializers.DictField(
+        child=serializers.IntegerField(),
+        help_text='{"YYYY-MM-DD": n} — 그 해 KST 날짜별 스레드+댓글 수 (활동이 있는 날만)',
+    )
+    read_by_month = serializers.DictField(
+        child=serializers.IntegerField(),
+        help_text='{"1".."12": n} — 그 해 finished_at 기준 다 읽은 책 수 (12개월 모두 포함)',
+    )
+    genre_distribution = UserGenreCountSerializer(
+        many=True, help_text="전체 기간 다 읽은 책의 카테고리 분포 (많은 순)"
+    )
+    shelf_counts = UserShelfCountsSerializer(help_text="전체 기간 서재 상태별 권수")
+
+
+class StatsQuerySerializer(serializers.Serializer):
+    """``?year=YYYY`` (default: the current Asia/Seoul year)."""
+
+    year = serializers.IntegerField(
+        required=False,
+        min_value=STATS_MIN_YEAR,
+        error_messages={
+            "invalid": "연도는 숫자로 입력해 주세요.",
+            "min_value": f"연도는 {STATS_MIN_YEAR}년 이후로 입력해 주세요.",
+        },
+    )
+
+    def validate_year(self, value: int) -> int:
+        if value > timezone.localdate().year:
+            raise serializers.ValidationError("미래 연도의 통계는 볼 수 없습니다.")
+        return value
+
+    def get_year(self) -> int:
+        return self.validated_data.get("year") or timezone.localdate().year
+
+
 class UserPublicSerializer(serializers.ModelSerializer):
     """``UserPublic``. Use ``accounts.selectors.public_profile_queryset(viewer)``.
 
-    Never exposes email, notifications or other private fields.
+    Never exposes email, notifications or other private fields. ``badges`` lists every
+    badge (``accounts.selectors.badge_board``) with ``acquired_at`` null when not earned.
     """
 
     followers_count = serializers.IntegerField(read_only=True)
@@ -38,7 +120,9 @@ class UserPublicSerializer(serializers.ModelSerializer):
     threads_count = serializers.IntegerField(read_only=True)
     read_count = serializers.IntegerField(read_only=True)
     is_following = serializers.BooleanField(read_only=True)
-    badges = UserBadgeOutSerializer(source="user_badges", many=True, read_only=True)
+    badges = serializers.SerializerMethodField(
+        help_text="모든 배지. 아직 얻지 못한 배지는 acquired_at이 null"
+    )
 
     class Meta:
         model = User
@@ -57,6 +141,10 @@ class UserPublicSerializer(serializers.ModelSerializer):
             "badges",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(BadgeOutSerializer(many=True))
+    def get_badges(self, obj):
+        return BadgeOutSerializer(badge_board(obj), many=True).data
 
 
 class MeSerializer(serializers.ModelSerializer):

@@ -1,11 +1,20 @@
-"""Auth (spec §4.2) and /users/me/ (spec §4.3) endpoints."""
+"""Auth (spec §4.2) and /users/ (spec §4.3) endpoints.
+
+``/users/<username>/threads/`` and ``/shelf/`` live in the threads / books apps.
+"""
 
 import logging
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
-from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
-from rest_framework import serializers, status
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
+from rest_framework import generics, serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,17 +25,38 @@ from gamification.services import record_attendance
 
 from . import google
 from .models import User
-from .selectors import get_me
+from .selectors import (
+    followers_count,
+    followers_queryset,
+    followings_queryset,
+    get_active_user_or_404,
+    get_me,
+    public_profile_queryset,
+    ranking_queryset,
+    user_stats,
+)
 from .serializers import (
     AccountDeleteSerializer,
+    FollowStateSerializer,
+    FollowUserSerializer,
     GoogleLoginSerializer,
     LoginSerializer,
     MeSerializer,
     MeUpdateSerializer,
     PasswordChangeSerializer,
+    RankingUserSerializer,
     RegisterSerializer,
+    StatsQuerySerializer,
+    UserPublicSerializer,
+    UserStatsSerializer,
 )
-from .services import change_password, delete_account, google_sign_in
+from .services import (
+    change_password,
+    delete_account,
+    follow_user,
+    google_sign_in,
+    unfollow_user,
+)
 from .tokens import (
     RefreshFailed,
     blacklist_refresh,
@@ -218,3 +248,120 @@ class MeView(APIView):
         response = Response(status=status.HTTP_204_NO_CONTENT)
         clear_refresh_cookie(response)
         return response
+
+
+# ---------------------------------------------------------------------------
+# public user pages
+# ---------------------------------------------------------------------------
+_NOT_FOUND = OpenApiResponse(description="not_found — 없는 사용자이거나 비활성 계정")
+
+
+class RankingView(generics.ListAPIView):
+    """GET /users/ranking/ — reputation desc (ties: earlier sign-up first)."""
+
+    permission_classes = [AllowAny]
+    serializer_class = RankingUserSerializer
+    queryset = User.objects.none()  # schema only; see get_queryset
+
+    def get_queryset(self):
+        return ranking_queryset(self.request.user)
+
+
+class UserProfileView(APIView):
+    """GET /users/<username>/ — ``UserPublic`` (never email or other private fields)."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(responses={200: UserPublicSerializer, 404: _NOT_FOUND})
+    def get(self, request, username: str):
+        user = get_active_user_or_404(username, public_profile_queryset(request.user))
+        return Response(UserPublicSerializer(user).data)
+
+
+class FollowView(APIView):
+    """POST / DELETE /users/<username>/follow/ — idempotent follow toggle."""
+
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _state(target: User, *, following: bool) -> Response:
+        return Response({"following": following, "followers_count": followers_count(target)})
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: FollowStateSerializer,
+            400: OpenApiResponse(description="cannot_follow_self"),
+            404: _NOT_FOUND,
+        },
+    )
+    def post(self, request, username: str):
+        target = get_active_user_or_404(username)
+        follow_user(request.user, target)
+        return self._state(target, following=True)
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: FollowStateSerializer,
+            400: OpenApiResponse(description="cannot_follow_self"),
+            404: _NOT_FOUND,
+        },
+    )
+    def delete(self, request, username: str):
+        target = get_active_user_or_404(username)
+        unfollow_user(request.user, target)
+        return self._state(target, following=False)
+
+
+class _FollowListView(generics.ListAPIView):
+    permission_classes = [AllowAny]
+    serializer_class = FollowUserSerializer
+    queryset = User.objects.none()  # schema only; see get_queryset
+
+    def build_queryset(self, target: User):
+        raise NotImplementedError
+
+    def get_queryset(self):
+        target = get_active_user_or_404(self.kwargs["username"])
+        return self.build_queryset(target)
+
+
+class FollowersView(_FollowListView):
+    """GET /users/<username>/followers/ — newest follower first."""
+
+    def build_queryset(self, target: User):
+        return followers_queryset(target, self.request.user)
+
+
+class FollowingsView(_FollowListView):
+    """GET /users/<username>/followings/ — most recently followed first."""
+
+    def build_queryset(self, target: User):
+        return followings_queryset(target, self.request.user)
+
+
+class UserStatsView(APIView):
+    """GET /users/<username>/stats/?year=YYYY — reading/activity statistics."""
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "year",
+                OpenApiTypes.INT,
+                description="조회할 연도 (기본: 올해, KST). 1900 ~ 올해",
+            )
+        ],
+        responses={
+            200: UserStatsSerializer,
+            400: OpenApiResponse(description="validation_error (year)"),
+            404: _NOT_FOUND,
+        },
+    )
+    def get(self, request, username: str):
+        user = get_active_user_or_404(username)
+        query = StatsQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        return Response(UserStatsSerializer(user_stats(user, query.get_year())).data)

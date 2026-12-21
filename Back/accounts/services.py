@@ -1,4 +1,4 @@
-"""Account use-cases: registration, Google sign-in, password change, deletion."""
+"""Account use-cases: registration, Google sign-in, password change, deletion, follow."""
 
 import logging
 import re
@@ -7,9 +7,12 @@ import secrets
 from django.db import IntegrityError, transaction
 
 from core.exceptions import ApiError
+from gamification.services import on_follow
+from notifications.models import Notification
+from notifications.services import notify
 
 from .google import GoogleIdentity
-from .models import User
+from .models import Follow, User
 from .tokens import blacklist_all_for_user
 
 logger = logging.getLogger(__name__)
@@ -119,3 +122,36 @@ def delete_account(user: User) -> None:
     with transaction.atomic():
         blacklist_all_for_user(user)
         user.delete()
+
+
+# ---------------------------------------------------------------------------
+# follow
+# ---------------------------------------------------------------------------
+def _ensure_not_self(follower: User, target: User) -> None:
+    if follower.pk == target.pk:
+        raise ApiError("cannot_follow_self", "자기 자신은 팔로우할 수 없습니다.")
+
+
+def follow_user(follower: User, target: User) -> bool:
+    """``follower`` follows ``target``. Idempotent; returns True only when newly created.
+
+    A new follow sends a FOLLOW notification (deduped while unread) and evaluates the
+    target's follower badges. Concurrent double clicks are safe: ``get_or_create`` catches
+    the unique-constraint race and returns the winner's row.
+    """
+    _ensure_not_self(follower, target)
+    with transaction.atomic():
+        _, created = Follow.objects.get_or_create(follower=follower, following=target)
+        if created:
+            notify(target, Notification.Type.FOLLOW, actor=follower)
+            on_follow(follower, target)
+    if created:
+        logger.info("user %s followed user %s", follower.pk, target.pk)
+    return created
+
+
+def unfollow_user(follower: User, target: User) -> bool:
+    """Remove the follow if present (no notification). Returns True if a row was deleted."""
+    _ensure_not_self(follower, target)
+    deleted, _ = Follow.objects.filter(follower=follower, following=target).delete()
+    return bool(deleted)

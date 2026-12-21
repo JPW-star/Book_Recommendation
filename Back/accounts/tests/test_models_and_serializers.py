@@ -12,6 +12,7 @@ from core.testing.factories import (
     UserBadgeFactory,
     UserFactory,
 )
+from gamification.models import Badge
 
 pytestmark = pytest.mark.django_db
 
@@ -87,8 +88,11 @@ class TestPublicSerializer:
         assert data["threads_count"] == 2  # hidden threads excluded
         assert data["read_count"] == 1
         assert data["is_following"] is True
-        assert [b["code"] for b in data["badges"]] == ["TEST_PUBLIC"]
-        assert data["badges"][0]["acquired_at"]
+        # every badge is listed; only earned ones carry acquired_at
+        badges = {b["code"]: b for b in data["badges"]}
+        assert len(badges) == Badge.objects.count()
+        assert badges["TEST_PUBLIC"]["acquired_at"]
+        assert [code for code, b in badges.items() if b["acquired_at"]] == ["TEST_PUBLIC"]
 
     def test_anonymous_viewer_is_not_following(self):
         user = UserFactory()

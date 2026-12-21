@@ -13,9 +13,14 @@ auth_urlpatterns = [
     path("password/change/", views.PasswordChangeView.as_view(), name="auth-password-change"),
 ]
 
-# Fixed paths (me/, ranking/) must stay above "<str:username>/..." routes.
-# wave 2: ranking/, <username>/, <username>/follow/, followers/, followings/, threads/,
-#         shelf/, stats/
+# Fixed paths (me/, ranking/) must stay above the "<str:username>/..." routes.
+# <username>/threads/ and <username>/shelf/ are mounted by config.urls from threads/books.
 users_urlpatterns = [
     path("me/", views.MeView.as_view(), name="users-me"),
+    path("ranking/", views.RankingView.as_view(), name="users-ranking"),
+    path("<str:username>/", views.UserProfileView.as_view(), name="users-detail"),
+    path("<str:username>/follow/", views.FollowView.as_view(), name="users-follow"),
+    path("<str:username>/followers/", views.FollowersView.as_view(), name="users-followers"),
+    path("<str:username>/followings/", views.FollowingsView.as_view(), name="users-followings"),
+    path("<str:username>/stats/", views.UserStatsView.as_view(), name="users-stats"),
 ]

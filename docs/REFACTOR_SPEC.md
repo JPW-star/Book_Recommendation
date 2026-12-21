@@ -215,6 +215,7 @@ def notify(recipient, type: str, *, actor=None, thread=None, comment=None, paylo
 UserMini      {id, username, rank}
 UserPublic    {id, username, bio, rank, reputation, date_joined, followers_count, followings_count,
                threads_count, read_count, is_following, badges: [BadgeOut]}
+                                    # badges = 모든 배지(threshold, code 순). 아직 못 얻은 배지는 acquired_at null
 Me            {id, username, email, bio, rank, reputation, attendance_count, date_joined, is_staff,
                followers_count, followings_count, favorite_categories: [CategoryOut],
                unread_notifications, has_google: bool, has_password: bool}
@@ -260,13 +261,16 @@ RecItem       {book: BookList, reason}
 | GET | /users/me/ | 🔐 | `Me`. 출석을 기록한다. |
 | PATCH | /users/me/ | 🔐 | {email?, bio?, favorite_category_ids?} → `Me` (username 변경 불가) |
 | DELETE | /users/me/ | 🔐 | {password} (구글 전용 계정은 {confirm: "탈퇴"}) → 204 |
-| GET | /users/ranking/ | 🔓 📄 | reputation 내림차순 `UserMini + reputation` |
-| GET | /users/{username}/ | 🔓 | `UserPublic` |
-| POST / DELETE | /users/{username}/follow/ | 🔐 | `{following: bool, followers_count}`. 자기 자신이면 400 |
-| GET | /users/{username}/followers/ , /followings/ | 🔓 📄 | `UserMini + is_following` |
+| GET | /users/ranking/ | 🔓 📄 | reputation 내림차순(동점은 가입이 빠른 순) `UserMini + reputation + is_following` |
+| GET | /users/{username}/ | 🔓 | `UserPublic`. 없거나 비활성 계정이면 404 |
+| POST / DELETE | /users/{username}/follow/ | 🔐 | `{following: bool, followers_count}` (200, 멱등). 자기 자신이면 400 `cannot_follow_self`. 새 팔로우만 FOLLOW 알림 |
+| GET | /users/{username}/followers/ , /followings/ | 🔓 📄 | `UserMini + is_following`(보는 사람 기준), 최근 팔로우 순 |
 | GET | /users/{username}/threads/ | 🔓 📄 | `ThreadList` |
 | GET | /users/{username}/shelf/?status= | 🔓 📄 | `ShelfEntry` |
-| GET | /users/{username}/stats/?year=YYYY | 🔓 | `{activity: {"YYYY-MM-DD": n}, read_by_month: {"1".."12": n}, genre_distribution: [{category, count}], shelf_counts: {WISH, READING, READ}}` |
+| GET | /users/{username}/stats/?year=YYYY | 🔓 | `{year, activity: {"YYYY-MM-DD": n}, read_by_month: {"1".."12": n}, genre_distribution: [{category: {id, name}, count}], shelf_counts: {WISH, READING, READ}}` |
+
+- `{username}`은 정확히 일치하는 계정을 먼저 찾고, 없으면 대소문자를 무시해 찾는다(`accounts.selectors.get_active_user_or_404`). 비활성 계정은 프로필·목록·팔로워 수에서 모두 빠진다.
+- stats: `year` 기본값은 올해(KST), 1900~올해 밖이면 400. `activity`는 그 해 KST 날짜별 (숨김 아닌 스레드 + 숨김 아닌 스레드에 단 숨김 아닌 댓글) 수이며 활동이 있는 날만 담는다. `read_by_month`는 그 해 `finished_at` 기준 READ 권수(12개월 키 모두 포함). `genre_distribution`(READ, 많은 순)과 `shelf_counts`는 전체 기간이다.
 
 ### 4.4 도서 `/books/`
 | Method | Path | 권한 | 비고 |

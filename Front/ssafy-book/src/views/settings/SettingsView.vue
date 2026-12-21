@@ -2,8 +2,9 @@
 /**
  * 설정 (명세 §6.2, requiresAuth) — 프로필·관심 장르 / 비밀번호 / 회원 탈퇴.
  * 앵커 섹션 + 1024px 이상에서 고정 사이드 메뉴. 프로필에 저장하지 않은 변경이 있으면 이탈을 확인한다.
+ * 메뉴의 현재 위치(aria-current)는 스크롤을 따라가고(useSectionSpy), 메뉴를 누르면 바로 그 항목으로 바뀐다.
  */
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useToast } from '@/composables/useToast'
@@ -17,6 +18,7 @@ import DeleteAccountSection from '@/components/settings/DeleteAccountSection.vue
 import PasswordChangeForm from '@/components/settings/PasswordChangeForm.vue'
 import ProfileSettingsForm from '@/components/settings/ProfileSettingsForm.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import { useSectionSpy } from '@/components/settings/useSectionSpy'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -29,16 +31,29 @@ const SECTIONS = [
   { id: 'settings-account', label: '회원 탈퇴', icon: 'logout' },
 ]
 
+const SECTION_IDS = SECTIONS.map((s) => s.id)
+
 const me = computed(() => auth.me)
-const activeId = computed(() => route.hash.slice(1) || SECTIONS[0].id)
 const profileDirty = ref(false)
+
+const root = ref(null)
+const { activeId, activate } = useSectionSpy(SECTION_IDS, {
+  container: root,
+  initial: route.hash.slice(1),
+})
+// 뒤로 가기 등으로 해시가 바뀌면 그 섹션으로 표시한다.
+watch(
+  () => route.hash,
+  (hash) => activate(hash.slice(1)),
+)
 
 const { allowLeave } = useUnsavedChangesGuard(() => profileDirty.value, {
   title: '저장하지 않은 변경 사항이 있어요',
   message: '페이지를 떠나면 프로필 변경 내용이 사라져요. 그래도 나갈까요?',
 })
 
-async function focusSection(id) {
+async function goToSection(id) {
+  activate(id)
   await nextTick()
   document.getElementById(id)?.focus({ preventScroll: true })
 }
@@ -55,7 +70,7 @@ async function onDeleted() {
   <PageShell>
     <PageHeader title="설정" description="프로필과 계정을 관리해요." />
 
-    <div v-if="me" class="settings">
+    <div v-if="me" ref="root" class="settings">
       <nav class="settings__nav" aria-label="설정 메뉴">
         <ul class="settings__nav-list list-reset">
           <li v-for="section in SECTIONS" :key="section.id">
@@ -63,7 +78,7 @@ async function onDeleted() {
               :to="{ hash: `#${section.id}` }"
               class="settings__nav-link"
               :aria-current="activeId === section.id ? 'location' : 'false'"
-              @click="focusSection(section.id)"
+              @click="goToSection(section.id)"
             >
               <AppIcon :name="section.icon" :size="18" />
               {{ section.label }}

@@ -4,7 +4,10 @@
  * - baseURL = `${VITE_API_BASE_URL || ''}/api/v1` (dev는 Vite 프록시로 같은 오리진)
  * - 요청: 메모리에 있는 access 토큰을 `Authorization: Bearer` 로 붙인다.
  * - 응답 401: refresh 를 single-flight 로 한 번만 시도하고 원 요청을 재시도한다.
- *   refresh 가 실패하면 authBridge.onSessionExpired() 를 부른다(스토어 초기화 + 리다이렉트).
+ *   여러 탭이 동시에 refresh 하지 않도록 Web Locks(`navigator.locks`)로 탭 사이에서도 직렬화한다.
+ *   refresh 가 401/403 이면(세션 종료) authBridge.onSessionExpired() 를 부른다(스토어 초기화 + 리다이렉트).
+ *   429·5xx·네트워크 오류는 일시적인 실패로 보고 세션을 그대로 둔 채 그 오류로 reject 한다.
+ * - `keepalive: true` 요청은 페이지를 닫는 중에도 끝까지 가도록 fetch keepalive 로 보낸다(최선 노력).
  * - 모든 실패는 ApiError `{status, code, message, details}` 로 정규화해서 reject 한다.
  *
  * 토큰 상태는 auth 스토어가 갖고, 이 모듈은 configureHttpAuth() 로 받은 콜백만 쓴다
@@ -145,15 +148,46 @@ export const http = axios.create({
 
 let refreshPromise = null
 
+/** 탭 사이 refresh 직렬화에 쓰는 Web Locks 이름 */
+export const REFRESH_LOCK = 'auth-refresh'
+
 /**
- * refresh 쿠키로 access 토큰을 새로 받는다. 동시에 여러 번 불려도 요청은 한 번만 나간다.
- * 성공하면 authBridge.setAccessToken 으로 저장하고 토큰을 반환한다. 실패하면 ApiError 로 reject.
+ * Web Locks 가 있으면 다른 탭과 겹치지 않게 fn 을 실행한다(없으면 그냥 실행 — 탭 안 single-flight 만).
+ * 같은 refresh 쿠키로 두 탭이 동시에 회전을 요청하면 한쪽이 재사용으로 거절될 수 있어서다.
+ * 잠금 안에서는 그냥 refresh 를 부른다. 앞선 탭이 쿠키를 회전했다면 브라우저가 새 쿠키를 보내고,
+ * 거의 동시에 겹친 중복 요청은 서버의 유예 시간(같은 새 토큰 쌍을 돌려줌)이 처리한다.
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+function withRefreshLock(fn) {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks && typeof locks.request === 'function') {
+    return locks.request(REFRESH_LOCK, () => fn())
+  }
+  return fn()
+}
+
+/**
+ * refresh 실패가 세션 종료를 뜻하는지. 401/403 만 그렇다(쿠키 없음·만료·재사용·비활성 계정).
+ * 429(throttle)·5xx·네트워크 오류·타임아웃은 일시적인 실패라 세션을 유지한다.
+ * @param {unknown} error  ApiError
+ */
+export function isSessionEndingError(error) {
+  return error?.status === 401 || error?.status === 403
+}
+
+/**
+ * refresh 쿠키로 access 토큰을 새로 받는다. 동시에 여러 번 불려도 요청은 한 번만 나간다
+ * (탭 안은 single-flight, 탭 사이는 Web Locks). 성공하면 authBridge.setAccessToken 으로 저장하고 토큰을 반환한다.
+ * 실패하면 정규화한 ApiError 로 reject 한다. 세션이 끝났는지는 isSessionEndingError 로 판단한다.
  * @returns {Promise<string>}
  */
 export function refreshAccessToken() {
   if (!refreshPromise) {
-    refreshPromise = http
-      .post(REFRESH_URL, null, { skipAuthRefresh: true, skipAuthHeader: true })
+    refreshPromise = withRefreshLock(() =>
+      http.post(REFRESH_URL, null, { skipAuthRefresh: true, skipAuthHeader: true }),
+    )
       .then((response) => {
         const token = response.data?.access
         if (!token) {
@@ -166,6 +200,9 @@ export function refreshAccessToken() {
         authBridge.setAccessToken(token)
         return token
       })
+      .catch((error) => {
+        throw normalizeError(error)
+      })
       .finally(() => {
         refreshPromise = null
       })
@@ -174,6 +211,13 @@ export function refreshAccessToken() {
 }
 
 http.interceptors.request.use((config) => {
+  if (config.keepalive) {
+    // 탭을 닫는 중에도 요청이 끝까지 가도록 fetch keepalive 로 보낸다. 테스트의 목 어댑터(함수)는 그대로 둔다.
+    config.fetchOptions = { ...config.fetchOptions, keepalive: true }
+    if (typeof config.adapter !== 'function' && typeof fetch === 'function') {
+      config.adapter = 'fetch'
+    }
+  }
   if (config.skipAuthHeader) return config
   const token = authBridge.getAccessToken()
   if (token) {
@@ -207,9 +251,11 @@ http.interceptors.response.use(
       }
     } catch (refreshError) {
       const normalized = normalizeError(refreshError)
-      // 네트워크 오류·타임아웃이면 세션은 그대로 두고 그 오류를 돌려준다.
-      if (normalized.status === 0) throw normalized
-      authBridge.onSessionExpired()
+      // 429·5xx·네트워크 오류·타임아웃은 일시적인 실패다. 세션은 그대로 두고 그 오류를 돌려준다.
+      if (!isSessionEndingError(normalized)) throw normalized
+      // 세션이 이 요청을 보낸 그대로일 때만 끝낸다. 이미 비워졌거나(다른 요청이 처리함·로그아웃)
+      // 그 사이 다시 로그인해 토큰이 바뀌었다면 건드리지 않는다.
+      if (authBridge.getAccessToken() === config.sentToken) authBridge.onSessionExpired()
       throw normalizeError(error)
     }
 

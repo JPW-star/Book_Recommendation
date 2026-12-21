@@ -158,8 +158,11 @@ export function installGuards(router) {
     return true
   })
 
-  router.afterEach((to, _from, failure) => {
+  router.afterEach((to, from, failure) => {
     if (failure) return
+    // 같은 화면에서 쿼리·해시만 바뀌면(필터·탭) 화면이 정한 동적 제목(useDocumentTitle)을 덮지 않는다.
+    // 첫 이동(from 이 START_LOCATION, matched 가 비어 있음)은 항상 정한다.
+    if (from.matched.length && to.path === from.path && to.name === from.name) return
     document.title = formatDocumentTitle(to.meta.title)
   })
 }

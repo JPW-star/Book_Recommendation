@@ -11,7 +11,14 @@ import { normalizeError } from '@/api/http'
 import { createRecommendation } from '@/api/recommendations'
 import { LIMITS } from '@/utils/constants'
 
-/** @typedef {{category:number|null, mood:string, difficulty:string, extraRequest:string}} RecommendationForm */
+/**
+ * '전체 분야' 선택지의 값. 서버에는 category: null 로 보낸다(명세 §4.8 — null 이면 전체 분야).
+ * 폼의 null 은 '아직 고르지 않음'이라 따로 구분한다.
+ */
+export const ALL_CATEGORIES = 'all'
+export const ALL_CATEGORIES_LABEL = '전체 분야'
+
+/** @typedef {{category:number|'all'|null, mood:string, difficulty:string, extraRequest:string}} RecommendationForm */
 
 /** @returns {RecommendationForm} */
 export function createRecommendationForm() {
@@ -36,12 +43,13 @@ export function validateRecommendationForm(form) {
 }
 
 /**
- * 요청 본문 `{category, mood, difficulty, extra_request?}`. extra_request 는 공백을 정리하고 비면 뺀다.
+ * 요청 본문 `{category, mood, difficulty, extra_request?}`. '전체 분야'면 category 는 null.
+ * extra_request 는 공백을 정리하고 비면 뺀다.
  * @param {RecommendationForm} form
  */
 export function buildRecommendationPayload(form) {
   const payload = {
-    category: Number(form.category),
+    category: form.category === ALL_CATEGORIES ? null : Number(form.category),
     mood: form.mood,
     difficulty: form.difficulty,
   }
@@ -67,6 +75,50 @@ export function describeRecommendationError(error) {
     return '추천 서버에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.'
   }
   return error.message || '추천을 받지 못했어요. 다시 시도해 주세요.'
+}
+
+const FALLBACK_COPY = {
+  not_configured: {
+    label: '대체 추천',
+    message: 'AI 추천이 아직 준비되지 않아 인기 도서로 대신 골랐어요.',
+    retryable: false,
+  },
+  unavailable: {
+    label: '대체 추천',
+    message: 'AI 응답이 지연되어 인기 도서로 대신 골랐어요.',
+    retryable: true,
+  },
+  no_candidates: {
+    label: '대체 추천',
+    message: '조건에 맞는 새 후보가 부족해 인기 도서로 채웠어요.',
+    retryable: false,
+  },
+  partial: {
+    label: '일부 대체 추천',
+    message: '일부는 인기 도서로 채웠어요.',
+    retryable: false,
+  },
+}
+const FALLBACK_GENERIC = {
+  label: '대체 추천',
+  message: '이번 추천에는 인기 도서가 함께 담겼어요.',
+  retryable: false,
+}
+/** unavailable(일시적 장애)일 때만 덧붙이는 안내 */
+export const FALLBACK_RETRY_HINT = '잠시 후 다시 시도하면 맞춤 추천을 받을 수 있어요.'
+
+/**
+ * 대체(FALLBACK) 추천 안내 문구. 서버의 `fallback_reason`
+ * (null | not_configured | unavailable | no_candidates | partial)에 따라 고른다.
+ * AI 추천이면 null. 모르는 이유·null 이면 중립적인 문구를 쓴다.
+ *
+ * @param {{source?:string, fallback_reason?:string|null}|null|undefined} result  추천 응답 또는 기록 항목
+ * @returns {{label:string, message:string, retryable:boolean}|null}
+ *   retryable: 다시 시도하면 AI 추천을 받을 수 있는 경우(FALLBACK_RETRY_HINT 를 덧붙인다)
+ */
+export function describeFallback(result) {
+  if (!result || result.source !== 'FALLBACK') return null
+  return FALLBACK_COPY[result.fallback_reason] ?? FALLBACK_GENERIC
 }
 
 /**

@@ -140,14 +140,23 @@ watch(
   scrollbar-color: var(--garden-200) transparent;
 }
 
+/*
+ * 카드 폭은 고정이다. min-width:auto(기본값)면 줄바꿈하지 않는 저자명 같은 긴 내용이
+ * 항목을 늘리므로 0 으로 풀고, 넘치는 글자는 카드 안에서 말줄임으로 자른다.
+ */
 .carousel__item {
-  flex: 0 0 clamp(140px, 38vw, 176px);
+  --carousel-item-width: clamp(140px, 38vw, 176px);
+  flex: 0 0 var(--carousel-item-width);
+  width: var(--carousel-item-width);
+  min-width: 0;
+  max-width: var(--carousel-item-width);
   display: flex;
   scroll-snap-align: start;
 }
 
 .carousel__item > * {
   flex: 1;
+  min-width: 0;
 }
 
 @media (max-width: 480px) {

@@ -1,7 +1,8 @@
 <script setup>
 /**
- * ForYouSection — '당신을 위한 추천' (GET /recommendations/for-you/, 로그인 사용자 전용, 최대 12권).
+ * ForYouSection — '취향 저격 추천' (GET /recommendations/for-you/, 로그인 사용자 전용, 최대 12권).
  * 부모가 로그인했을 때만 그린다. 실패하면 섹션 전체를 조용히 숨긴다(홈의 다른 섹션에 영향 없음).
+ * 새 사용자에게는 인기 도서가 올 수도 있으므로 섹션 문구는 개인화를 단정하지 않고, 책마다 서버가 준 이유(reason)를 보여 준다.
  */
 import { computed } from 'vue'
 
@@ -27,8 +28,8 @@ const books = computed(() => items.value.map((item) => item.book))
   <HomeSection
     v-if="!error"
     eyebrow="For You"
-    title="당신을 위한 추천"
-    description="서재와 기록을 바탕으로 골랐어요."
+    title="취향 저격 추천"
+    description="책마다 고른 이유를 함께 적어 두었어요."
     :more-to="{ name: 'ai' }"
     more-label="AI에게 더 물어보기"
   >
@@ -47,7 +48,7 @@ const books = computed(() => items.value.map((item) => item.book))
       </template>
     </EmptyState>
     <div v-else :aria-busy="loading ? 'true' : undefined">
-      <BookCarousel :books="books" :loading="loading" label="맞춤 추천 도서">
+      <BookCarousel :books="books" :loading="loading" label="취향 저격 추천 도서">
         <template #meta="{ index }">
           <p v-if="items[index]?.reason" class="for-you__reason">{{ items[index].reason }}</p>
         </template>

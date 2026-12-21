@@ -1,7 +1,8 @@
 <script setup>
 /**
- * AiForYouStrip — "당신을 위한 추천" 가로 목록 (GET /recommendations/for-you/, LLM 미사용·즉시 응답).
- * 서재·별점·스레드 기록이 없으면 관심 장르 인기순으로 채워진다. 로딩·빈 목록·에러 상태를 모두 그린다.
+ * AiForYouStrip — "취향 저격 추천" 가로 목록 (GET /recommendations/for-you/, LLM 미사용·즉시 응답).
+ * 기록이 없는 사용자는 인기 도서로 채워지므로 섹션 문구는 개인화를 단정하지 않고, 책마다 서버가 준 reason 을 보여 준다.
+ * 로딩·빈 목록·에러 상태를 모두 그린다.
  */
 import { computed } from 'vue'
 
@@ -23,8 +24,8 @@ const items = computed(() => {
   <section class="for-you" aria-labelledby="for-you-title">
     <header class="for-you__header">
       <div>
-        <h2 id="for-you-title" class="for-you__title">당신을 위한 추천</h2>
-        <p class="for-you__description">서재와 별점, 남긴 기록을 바탕으로 골랐어요.</p>
+        <h2 id="for-you-title" class="for-you__title">취향 저격 추천</h2>
+        <p class="for-you__description">책마다 고른 이유를 함께 적어 두었어요.</p>
       </div>
       <BaseButton v-if="error" variant="secondary" size="sm" :loading="loading" @click="execute()">
         다시 시도

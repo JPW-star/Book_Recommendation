@@ -8,7 +8,9 @@
  * - permissions: {canEdit, canDelete, canReport}
  * - busy: 삭제 요청 중
  * - isThreadAuthor: 댓글 작성자가 스레드 작성자면 '작성자' 표시
- * Emits: updated(CommentOut), delete(comment), report(comment)
+ * - unhiding: 숨김 해제 요청 중
+ * staff 응답에만 있는 `is_hidden` 이 true 면 '숨김' 배지와 '숨김 해제' 버튼(unhide)을 보여 준다.
+ * Emits: updated(CommentOut), delete(comment), report(comment), unhide(comment)
  */
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -16,6 +18,7 @@ import { RouterLink } from 'vue-router'
 import { getFieldErrors } from '@/api/http'
 import { updateComment } from '@/api/comments'
 import BaseButton from '@/components/common/BaseButton.vue'
+import Chip from '@/components/common/Chip.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { useToast } from '@/composables/useToast'
 import { getRank } from '@/utils/constants'
@@ -30,9 +33,13 @@ const props = defineProps({
   },
   busy: { type: Boolean, default: false },
   isThreadAuthor: { type: Boolean, default: false },
+  unhiding: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['updated', 'delete', 'report'])
+const emit = defineEmits(['updated', 'delete', 'report', 'unhide'])
+
+/** staff 응답에만 is_hidden 키가 있다. */
+const isHidden = computed(() => props.comment.is_hidden === true)
 
 const toast = useToast()
 
@@ -105,6 +112,9 @@ async function save() {
           {{ formatRelative(comment.created_at) }}
         </time>
         <span v-if="edited" class="comment__edited">수정됨</span>
+        <Chip v-if="isHidden" tone="danger" size="sm" title="숨김 처리된 댓글">
+          숨김<span class="sr-only"> 처리된 댓글</span>
+        </Chip>
       </header>
 
       <CommentForm
@@ -121,9 +131,21 @@ async function save() {
       <p v-else class="comment__content">{{ comment.content }}</p>
 
       <div
-        v-if="!editing && (permissions.canEdit || permissions.canDelete || permissions.canReport)"
+        v-if="
+          !editing &&
+          (isHidden || permissions.canEdit || permissions.canDelete || permissions.canReport)
+        "
         class="comment__actions"
       >
+        <BaseButton
+          v-if="isHidden"
+          variant="secondary"
+          size="sm"
+          :loading="unhiding"
+          @click="emit('unhide', comment)"
+        >
+          숨김 해제
+        </BaseButton>
         <BaseButton v-if="permissions.canEdit" variant="ghost" size="sm" @click="startEdit">
           수정
         </BaseButton>

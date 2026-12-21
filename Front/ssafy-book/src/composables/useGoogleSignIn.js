@@ -1,10 +1,46 @@
-import { onBeforeUnmount, onMounted, ref, toValue } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, toValue } from 'vue'
+
+import { getAuthConfig } from '@/api/auth'
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client'
 
 let scriptPromise = null
 let initializedClientId = null
 let activeHandler = null
+/** @type {Promise<string|null>|null} GET /auth/config/ 결과(페이지당 한 번) */
+let clientIdPromise = null
+
+/**
+ * 구글 로그인 client id 를 서버 설정(GET /auth/config/)에서 한 번만 받아 온다.
+ * 서버가 null 을 주면(구글 로그인 비활성) null. 요청이 실패해도 null 이고, 다음 호출에서 다시 묻는다.
+ * @returns {Promise<string|null>}
+ */
+export function loadGoogleClientId() {
+  if (!clientIdPromise) {
+    clientIdPromise = getAuthConfig()
+      .then((data) => {
+        const id = data?.google_client_id
+        return typeof id === 'string' && id.trim() ? id.trim() : null
+      })
+      .catch(() => {
+        clientIdPromise = null
+        return null
+      })
+  }
+  return clientIdPromise
+}
+
+/** 서버가 구글 로그인을 끈 것을 알았을 때(503 google_login_disabled) 이번 페이지에서는 버튼을 다시 그리지 않는다. */
+export function markGoogleSignInDisabled() {
+  clientIdPromise = Promise.resolve(null)
+}
+
+/** 테스트용: 모듈에 캐시한 설정과 GIS 초기화 기록을 지운다. */
+export function resetGoogleSignInConfig() {
+  clientIdPromise = null
+  initializedClientId = null
+  activeHandler = null
+}
 
 /** GIS 스크립트를 로드한다. 이미 있으면 바로 resolve. 실패하면 다음 호출에서 다시 시도한다. */
 export function loadGoogleIdentity() {
@@ -40,7 +76,8 @@ export function loadGoogleIdentity() {
  * - GIS 스크립트를 처음 필요할 때 한 번만 동적으로 로드한다(index.html 에 두지 않는다).
  * - `google.accounts.id.initialize` 는 페이지당 한 번만 부르고, credential 콜백은 현재 마운트된
  *   컴포넌트의 핸들러로 전달한다(로그인 ↔ 가입 화면을 오가도 리스너가 쌓이지 않는다).
- * - VITE_GOOGLE_CLIENT_ID 가 없으면 available=false 이고 아무것도 로드하지 않는다(버튼 컨테이너는 v-if 로 숨긴다).
+ * - client id 는 서버 설정(GET /auth/config/)에서 받는다(loadGoogleClientId, 페이지당 한 번). null 이거나 요청이
+ *   실패하면 available 은 false 로 남고 GIS 스크립트도 로드하지 않는다(버튼 컨테이너는 v-if 로 숨긴다).
  *
  * @param {{
  *   button: import('vue').Ref<HTMLElement|null>,
@@ -48,7 +85,8 @@ export function loadGoogleIdentity() {
  *   text?: 'signin_with'|'signup_with'|'continue_with',
  *   onError?: (error:Error) => void,
  * }} options
- * @returns {{available:boolean, ready:import('vue').Ref<boolean>, error:import('vue').Ref<Error|null>}}
+ * @returns {{available:import('vue').Ref<boolean>, ready:import('vue').Ref<boolean>, error:import('vue').Ref<Error|null>}}
+ *   available: 서버가 client id 를 줘서 버튼을 그릴 수 있을 때 true
  *
  * @example
  * const googleButton = ref(null)
@@ -56,11 +94,10 @@ export function loadGoogleIdentity() {
  *   button: googleButton,
  *   onCredential: async (credential) => { await auth.googleLogin(credential); router.replace(...) },
  * })
- * // <div v-if="available" ref="googleButton" />
+ * // <div v-if="available" ref="googleButton" />  (available 이 true 가 된 뒤 nextTick 에 그린다)
  */
 export function useGoogleSignIn({ button, onCredential, text = 'signin_with', onError }) {
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-  const available = Boolean(clientId)
+  const available = ref(false)
   const ready = ref(false)
   const error = ref(null)
 
@@ -70,8 +107,12 @@ export function useGoogleSignIn({ button, onCredential, text = 'signin_with', on
   }
 
   onMounted(async () => {
-    if (!available) return
+    const clientId = await loadGoogleClientId()
+    if (disposed || !clientId) return
+    available.value = true
     try {
+      // 버튼 컨테이너(v-if="available")가 그려진 뒤에 GIS 를 붙인다.
+      await nextTick()
       const google = await loadGoogleIdentity()
       const el = toValue(button)
       if (disposed || !el) return

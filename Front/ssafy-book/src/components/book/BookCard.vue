@@ -153,9 +153,13 @@ const year = computed(() => (props.book.pubdate ? String(props.book.pubdate).sli
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+  /* 띄어쓰기 없는 긴 제목도 카드 폭을 넘기지 않는다 */
+  overflow-wrap: anywhere;
 }
 
+/* 한 줄 말줄임. 부모(.book-card__body)가 min-width:0 이라 카드 폭 안에서 잘린다 */
 .book-card__author {
+  max-width: 100%;
   font-size: var(--fs-14);
   color: var(--text-muted);
   overflow: hidden;
@@ -172,6 +176,7 @@ const year = computed(() => (props.book.pubdate ? String(props.book.pubdate).sli
   flex-wrap: wrap;
   gap: var(--sp-1);
   margin-top: var(--sp-1);
+  min-width: 0;
 }
 
 .book-card__actions {

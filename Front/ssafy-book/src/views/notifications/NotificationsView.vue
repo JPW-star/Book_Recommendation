@@ -1,7 +1,8 @@
 <script setup>
 /**
  * 알림 센터 (명세 §4.6). 필터(전체/안 읽음, ?filter=unread 와 동기화), 무한 스크롤, 누르면 읽음 처리,
- * '모두 읽음'. 읽지 않은 개수는 notifications 스토어와 맞춘다. 폴링으로 새 알림이 생기면 새로고침 버튼을 띄운다.
+ * '모두 읽음'. 안 읽음 필터에서는 읽은 알림을 목록에서 뺀다(모두 읽음이면 빈 상태).
+ * 읽지 않은 개수는 notifications 스토어와 맞춘다. 폴링으로 새 알림이 생기면 새로고침 버튼을 띄운다.
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -71,14 +72,22 @@ function setRead(id, isRead) {
   )
 }
 
+/**
+ * 전체 필터: 그 자리에서 읽음으로 바꾼다. 안 읽음 필터: 읽음 처리가 끝나면 목록에서 뺀다
+ * (removeItem 이 뺀 개수를 기억해서 다음 페이지를 건너뛰지 않는다). 실패하면 안 읽음으로 되돌린다.
+ */
 async function onActivate(notification) {
   if (notification.is_read) return
-  setRead(notification.id, true)
+  const { id } = notification
+  setRead(id, true)
   try {
-    await store.markRead(notification.id, { wasUnread: true })
+    await store.markRead(id, { wasUnread: true })
   } catch {
-    setRead(notification.id, false)
+    setRead(id, false)
+    return
   }
+  // 그 사이 필터를 바꿨으면 새 목록 기준으로 판단한다.
+  if (filter.value === 'unread') list.removeItem((n) => n.id === id)
 }
 
 const hasUnreadInList = computed(() => list.items.value.some((n) => !n.is_read))
@@ -88,10 +97,16 @@ async function markAllRead() {
   markingAll.value = true
   try {
     await store.markAllRead()
-    list.updateItem(
-      () => true,
-      (n) => (n.is_read ? n : { ...n, is_read: true }),
-    )
+    if (filter.value === 'unread') {
+      // 안 읽음 목록은 비운다. 아직 안 불러온 페이지가 있었으면 서버 목록으로 다시 맞춘다.
+      if (list.hasMore.value) list.reload()
+      else list.removeItem(() => true)
+    } else {
+      list.updateItem(
+        () => true,
+        (n) => (n.is_read ? n : { ...n, is_read: true }),
+      )
+    }
     baseline.value = 0
     toast.success('모든 알림을 읽음으로 표시했어요.')
   } catch (error) {

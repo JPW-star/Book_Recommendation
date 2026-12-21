@@ -7,6 +7,12 @@ import { api, refreshAccessToken } from './http'
 const NO_REFRESH = { skipAuthRefresh: true, skipAuthHeader: true }
 
 /**
+ * 🔓 공개 인증 설정. 구글 로그인 client id 는 빌드 환경변수가 아니라 서버가 알려 준다.
+ * @returns {Promise<{google_client_id: string|null}>} null 이면 구글 로그인을 쓰지 않는다
+ */
+export const getAuthConfig = (config) => api.get('/auth/config/', { ...NO_REFRESH, ...config })
+
+/**
  * @param {{username:string, email:string, password1:string, password2:string}} payload
  * @returns {Promise<{access:string, user:object}>} 201 + refresh 쿠키
  */

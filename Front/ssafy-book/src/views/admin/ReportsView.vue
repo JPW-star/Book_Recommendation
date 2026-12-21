@@ -20,6 +20,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { usePaginatedList } from '@/composables/usePaginatedList'
 import { useToast } from '@/composables/useToast'
 import { REPORT_STATUS } from '@/utils/constants'
+import { josa } from '@/utils/josa'
 
 const TABS = Object.values(REPORT_STATUS).map(({ value, label }) => ({ value, label }))
 const ID_PREFIX = 'reports'
@@ -67,7 +68,7 @@ async function resolve(report, action) {
     hide
       ? {
           title: `${noun(report)} 숨기기`,
-          message: `이 ${noun(report)}을(를) 숨기고 같은 대상에 대한 대기 신고를 모두 처리해요. 작성자에게 숨김 알림이 가요.`,
+          message: `이 ${josa(noun(report), '을/를')} 숨기고 같은 대상에 대한 대기 신고를 모두 처리해요. 작성자에게 숨김 알림이 가요.`,
           confirmText: '숨기기',
           tone: 'danger',
         }
@@ -86,7 +87,7 @@ async function resolve(report, action) {
   }
   try {
     await resolveReport(report.id, action)
-    toast.success(hide ? `${noun(report)}을(를) 숨겼어요.` : '신고를 기각했어요.')
+    toast.success(hide ? `${josa(noun(report), '을/를')} 숨겼어요.` : '신고를 기각했어요.')
     refillIfEmpty()
   } catch (error) {
     toast.error(error)
@@ -99,7 +100,7 @@ async function resolve(report, action) {
 async function unhide(report) {
   const ok = await confirm({
     title: '숨김 해제',
-    message: `숨김을 해제하면 이 ${noun(report)}이(가) 다시 모든 사용자에게 보여요.`,
+    message: `숨김을 해제하면 이 ${josa(noun(report), '이/가')} 다시 모든 사용자에게 보여요.`,
     confirmText: '숨김 해제',
   })
   if (!ok) return

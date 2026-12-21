@@ -1,16 +1,17 @@
 <script setup>
 /**
- * BookDescription — '책 소개' 섹션. 길면 5줄로 접고 '더 보기'(aria-expanded) 버튼으로 펼친다.
+ * BookDescription — '책 소개' 섹션. 5줄로 접어 두고, 실제로 잘릴 때만 '더 보기'(aria-expanded) 버튼을 보여 준다.
+ *
+ * 글자 수가 아니라 렌더링 결과(scrollHeight > clientHeight)로 잘림을 판단한다. 짧은 줄이 많거나 화면이 넓어
+ * 5줄 안에 다 들어가면 버튼이 없다. 화면 폭이 바뀌면(ResizeObserver) 다시 잰다.
  *
  * Props
  * - text: 소개 본문(줄바꿈 유지, HTML 아님)
- * - collapseAt: 이 글자 수를 넘으면 접는다(기본 220)
  */
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 
 const props = defineProps({
   text: { type: String, default: '' },
-  collapseAt: { type: Number, default: 220 },
 })
 
 const uid = useId()
@@ -18,13 +19,65 @@ const headingId = `desc-${uid}-title`
 const bodyId = `desc-${uid}-body`
 
 const content = computed(() => (props.text ?? '').trim())
-const collapsible = computed(() => Array.from(content.value).length > props.collapseAt)
+const body = ref(null)
 const expanded = ref(false)
+/** 접힌 상태에서 내용이 잘리는지(측정값). 펼친 동안에는 마지막 측정값을 유지한다. */
+const clamped = ref(false)
+const collapsible = computed(() => clamped.value || expanded.value)
+
+/** 접힌 상태(line-clamp)에서만 잰다. 펼쳐 둔 동안에는 버튼(접기)을 그대로 둔다. */
+function measure() {
+  const el = body.value
+  if (!el || expanded.value) return
+  // 소수점 반올림 오차로 1px 차이가 나는 경우는 잘린 것으로 보지 않는다.
+  clamped.value = el.scrollHeight - el.clientHeight > 1
+}
+
+let observer = null
+
+function observe(el) {
+  observer?.disconnect()
+  observer = null
+  if (!el || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(() => measure())
+  observer.observe(el)
+}
+
+watch(
+  body,
+  (el) => {
+    observe(el)
+    measure()
+  },
+  { flush: 'post' },
+)
 
 watch(
   () => props.text,
-  () => (expanded.value = false),
+  async () => {
+    expanded.value = false
+    clamped.value = false
+    await nextTick()
+    measure()
+  },
 )
+
+onMounted(() => {
+  observe(body.value)
+  measure()
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
+})
+
+async function toggle() {
+  expanded.value = !expanded.value
+  if (!expanded.value) {
+    await nextTick()
+    measure()
+  }
+}
 </script>
 
 <template>
@@ -33,8 +86,9 @@ watch(
     <p
       v-if="content"
       :id="bodyId"
+      ref="body"
       class="description__body"
-      :class="{ 'is-collapsed': collapsible && !expanded }"
+      :class="{ 'is-collapsed': !expanded }"
     >
       {{ content }}
     </p>
@@ -45,7 +99,7 @@ watch(
       class="description__toggle"
       :aria-expanded="String(expanded)"
       :aria-controls="bodyId"
-      @click="expanded = !expanded"
+      @click="toggle"
     >
       {{ expanded ? '접기' : '더 보기' }}
     </button>

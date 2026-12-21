@@ -44,6 +44,18 @@ export function toFormErrors(
 export const EMAIL_CONFLICT_MESSAGE =
   '이미 같은 이메일로 가입된 계정이 있어요. 아이디와 비밀번호로 로그인해 주세요.'
 
+export const GOOGLE_DISABLED_MESSAGE =
+  '지금은 구글 로그인을 쓸 수 없어요. 아이디와 비밀번호로 로그인해 주세요.'
+
+/**
+ * 서버에 구글 로그인이 설정되지 않았다는 응답(503 google_login_disabled)인지.
+ * 일시적인 장애(503 google_unavailable)와 구분한다 — 그쪽은 다시 시도할 수 있다.
+ * @param {unknown} err
+ */
+export function isGoogleDisabledError(err) {
+  return err?.code === 'google_login_disabled'
+}
+
 /**
  * 구글 로그인(POST /auth/google/) 실패 문구.
  * 409 email_conflict: 같은 이메일의 로컬 계정이 있으면 서버가 자동 연결하지 않는다(명세 §4.2).
@@ -52,6 +64,7 @@ export const EMAIL_CONFLICT_MESSAGE =
 export function googleErrorMessage(err) {
   if (!err || err.isCanceled) return ''
   if (err.code === 'email_conflict' || err.status === 409) return EMAIL_CONFLICT_MESSAGE
+  if (isGoogleDisabledError(err)) return GOOGLE_DISABLED_MESSAGE
   if (err.code === 'invalid_google_token') {
     return err.message || '구글 인증 정보를 확인하지 못했어요. 다시 시도해 주세요.'
   }

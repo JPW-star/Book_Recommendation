@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createAchievementQueue } from '@/components/notification/achievementQueue'
+import { createAchievementQueue, fetchAllUnread } from '@/components/notification/achievementQueue'
 import {
   getNotificationMessage,
   getNotificationTarget,
@@ -156,5 +156,65 @@ describe('createAchievementQueue', () => {
     expect(q.current.value).toBeNull()
     await q.check()
     expect(q.queue.value).toHaveLength(1)
+  })
+})
+
+describe('fetchAllUnread', () => {
+  const pageOf = (ids, hasNext) => ({
+    count: 999,
+    next: hasNext ? 'next-url' : null,
+    results: ids.map((id) => n(id, 'THREAD_LIKE', '2026-12-21T10:00:00Z')),
+  })
+
+  it('next 가 없을 때까지 읽지 않은 알림을 page_size 100 으로 넘겨 가며 모은다', async () => {
+    const listPage = vi.fn(async ({ page }) =>
+      page === 1 ? pageOf([3, 2], true) : pageOf([1], false),
+    )
+
+    const items = await fetchAllUnread(listPage)
+
+    expect(items.map((x) => x.id)).toEqual([3, 2, 1])
+    expect(listPage).toHaveBeenCalledTimes(2)
+    expect(listPage.mock.calls[0][0]).toEqual({ unread: true, page: 1, page_size: 100 })
+    expect(listPage.mock.calls[1][0]).toMatchObject({ page: 2 })
+  })
+
+  it('최대 페이지 수에서 멈추고, 페이지가 밀려 겹친 알림은 하나만 남긴다', async () => {
+    const listPage = vi.fn(async ({ page }) => pageOf([page * 10, page * 10 - 10], true))
+
+    const items = await fetchAllUnread(listPage, { maxPages: 3 })
+
+    expect(listPage).toHaveBeenCalledTimes(3)
+    expect(items.map((x) => x.id)).toEqual([10, 0, 20, 30])
+  })
+
+  it('중간 페이지가 실패하면 모은 것까지 돌려주고, 첫 페이지가 실패하면 reject 한다', async () => {
+    const partial = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([5], true))
+      .mockRejectedValueOnce(new Error('404'))
+    await expect(fetchAllUnread(partial)).resolves.toHaveLength(1)
+
+    const failing = vi.fn().mockRejectedValue(new Error('500'))
+    await expect(fetchAllUnread(failing)).rejects.toThrow('500')
+  })
+
+  it('첫 페이지 밖의 축하 알림도 대기열에 들어간다', async () => {
+    const listPage = vi.fn(async ({ page }) =>
+      page === 1
+        ? pageOf([200, 199], true)
+        : {
+            next: null,
+            results: [n(7, 'BADGE_ACQUIRED', '2026-12-20T10:00:00Z')],
+          },
+    )
+    const q = createAchievementQueue({
+      fetchUnread: () => fetchAllUnread(listPage),
+      markRead: vi.fn(),
+    })
+
+    await q.check()
+
+    expect(q.current.value?.id).toBe(7)
   })
 })

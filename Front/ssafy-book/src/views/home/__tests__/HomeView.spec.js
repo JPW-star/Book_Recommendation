@@ -40,15 +40,15 @@ async function mountHome({ loggedIn = false } = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      'home',
-      'books',
-      'bookDetail',
-      'ai',
-      'threads',
-      'threadDetail',
-      'profile',
-      'ranking',
-    ].map((name) => ({ path: name === 'home' ? '/' : `/${name}/:id?`, name, component: Stub })),
+      { path: '/', name: 'home' },
+      { path: '/books', name: 'books' },
+      { path: '/books/:id', name: 'bookDetail' },
+      { path: '/ai', name: 'ai' },
+      { path: '/threads', name: 'threads' },
+      { path: '/threads/:id', name: 'threadDetail' },
+      { path: '/users/:username', name: 'profile' },
+      { path: '/ranking', name: 'ranking' },
+    ].map((route) => ({ ...route, component: Stub })),
   })
   await router.push('/')
   if (loggedIn) {
@@ -79,7 +79,7 @@ describe('HomeView', () => {
     expect(headings).toEqual(
       expect.arrayContaining(['이번 주 인기 도서', '카테고리 둘러보기', '지금 뜨는 이야기']),
     )
-    expect(headings).not.toContain('당신을 위한 추천')
+    expect(headings).not.toContain('취향 저격 추천')
     expect(wrapper.text()).toContain('좋은 책')
     expect(wrapper.find('a[href="/books?category=2"]').exists()).toBe(true)
     expect(mock.calls.some((c) => c.url === '/recommendations/for-you/')).toBe(false)
@@ -89,15 +89,17 @@ describe('HomeView', () => {
     server()
     const wrapper = await mountHome({ loggedIn: true })
 
-    expect(wrapper.findAll('h2').map((h) => h.text())).toContain('당신을 위한 추천')
+    expect(wrapper.findAll('h2').map((h) => h.text())).toContain('취향 저격 추천')
     expect(wrapper.text()).toContain('좋아하실 거예요')
+    // 인기 도서일 수도 있으므로 개인화를 단정하는 문구는 쓰지 않는다.
+    expect(wrapper.text()).not.toContain('바탕으로 골랐어요')
   })
 
   it('맞춤 추천이 실패하면 그 섹션만 조용히 숨긴다', async () => {
     server({ '/recommendations/for-you/': [500, {}] })
     const wrapper = await mountHome({ loggedIn: true })
 
-    expect(wrapper.findAll('h2').map((h) => h.text())).not.toContain('당신을 위한 추천')
+    expect(wrapper.findAll('h2').map((h) => h.text())).not.toContain('취향 저격 추천')
     expect(wrapper.text()).toContain('이번 주 인기 도서')
   })
 

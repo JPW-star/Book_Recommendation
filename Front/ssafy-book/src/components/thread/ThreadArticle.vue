@@ -3,13 +3,14 @@
  * ThreadArticle — 스레드 본문(책 요약, 제목, 작성자·랭크, 작성/수정일, 읽은 날, 작성자의 별점, 내용).
  * 내용은 텍스트로만 그린다(v-html 없음). 줄바꿈은 white-space 로 보존한다.
  *
- * Props: thread (필수) — ThreadDetail
+ * Props: thread (필수) — ThreadDetail. staff 응답에만 있는 `is_hidden` 이 true 면 제목 위에 '숨김' 배지.
  * Slots: actions — 제목 아래 작성자 줄 오른쪽(좋아요·수정·삭제·신고)
  */
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/common/AppIcon.vue'
+import Chip from '@/components/common/Chip.vue'
 import StarRating from '@/components/common/StarRating.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { getRank } from '@/utils/constants'
@@ -35,6 +36,11 @@ const rating = computed(() => Number(props.thread.my_rating) || 0)
     <ThreadBookSummary v-if="thread.book" :book="thread.book" />
 
     <header class="thread-article__header">
+      <p v-if="thread.is_hidden === true" class="thread-article__hidden">
+        <Chip tone="danger" size="sm" title="숨김 처리된 글 — 관리자에게만 보여요">
+          숨김<span class="sr-only"> 처리된 글 (관리자에게만 보여요)</span>
+        </Chip>
+      </p>
       <h1 id="thread-title" class="thread-article__title">{{ thread.title }}</h1>
 
       <div class="thread-article__byline">
@@ -105,6 +111,10 @@ const rating = computed(() => Number(props.thread.my_rating) || 0)
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
+}
+
+.thread-article__hidden {
+  margin-bottom: calc(var(--sp-2) * -1);
 }
 
 .thread-article__title {

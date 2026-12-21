@@ -31,7 +31,8 @@ function setup(patchReply) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const auth = useAuthStore()
-  auth.setMe(ME)
+  auth.accessToken = 'token'
+  auth.me = ME
   wrapper = mount(ProfileSettingsForm, { global: { plugins: [pinia] }, attachTo: document.body })
   return auth
 }

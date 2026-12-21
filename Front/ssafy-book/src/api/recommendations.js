@@ -9,13 +9,16 @@ export const getRecommendationOptions = (config) => api.get('/recommendations/op
 
 /**
  * 🔐 throttle ai(20/hour)
- * @param {{category:number, mood:string, difficulty:string, extra_request?:string}} payload  extra_request ≤ 300자
- * @returns {Promise<{id:number, source:'AI'|'FALLBACK', items:{book:object, reason:string}[]}>}
+ * @param {{category:number|null, mood:string, difficulty:string, extra_request?:string}} payload
+ *   category 가 null(또는 생략)이면 전체 분야. extra_request ≤ 300자
+ * @returns {Promise<{id:number, source:'AI'|'FALLBACK',
+ *   fallback_reason:null|'not_configured'|'unavailable'|'no_candidates'|'partial',
+ *   items:{book:object, reason:string}[]}>}
  */
 export const createRecommendation = (payload, config) =>
   api.post('/recommendations/', payload, { timeout: AI_TIMEOUT_MS, ...config })
 
-/** 🔐 📄 `{id, params, source, items, created_at}` */
+/** 🔐 📄 `{id, params, source, fallback_reason, items: [RecItem + feedback: 1|-1|null], created_at}` */
 export const getRecommendationHistory = (params, config) =>
   api.get('/recommendations/history/', { ...config, params })
 

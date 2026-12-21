@@ -2,10 +2,14 @@
 /**
  * 스레드 상세 (/threads/:id) — 본문, 좋아요(낙관적), 수정·삭제(작성자/staff), 신고, 댓글.
  * 스레드 한 건만 GET /threads/{id}/ 로 불러온다. id 가 바뀌면 이전 스레드와 댓글을 비우고 다시 불러온다.
+ * 보는 사람이 바뀌면(로그인·로그아웃·계정 전환) is_liked·is_owner 같은 보는 사람 기준 값을 위해 조용히 다시
+ * 불러오고, 댓글 영역도 새로 만든다(댓글의 is_owner).
+ * staff 에게는 숨김 글에 is_hidden 이 오므로 '숨김 해제'(POST /moderation/thread/{id}/unhide/)를 보여 준다.
  */
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { unhideContent } from '@/api/moderation'
 import { deleteThread, getThread } from '@/api/threads'
 import CommentSection from '@/components/comment/CommentSection.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
@@ -47,6 +51,12 @@ watch(
   { immediate: true },
 )
 useDocumentTitle(() => thread.value?.title)
+
+/** 보는 사람 id(비로그인 null). 바뀌면 보는 사람 기준 값을 다시 받는다(BookDetail 과 같은 방식). */
+const viewerId = computed(() => (auth.isLoggedIn ? (auth.me?.id ?? null) : null))
+watch(viewerId, () => {
+  if (thread.value || error.value) execute()
+})
 
 const notFound = computed(() => error.value?.status === 404)
 const permissions = computed(() =>
@@ -103,6 +113,33 @@ async function onDelete() {
   }
 }
 
+/* ---------- 숨김 해제(staff) ---------- */
+const canUnhide = computed(() => auth.isStaff && thread.value?.is_hidden === true)
+const unhiding = ref(false)
+
+async function onUnhide() {
+  const target = thread.value
+  if (!target || unhiding.value) return
+  const ok = await confirm({
+    title: '숨김 해제',
+    message: '숨김을 해제하면 이 스레드가 다시 모든 사용자에게 보여요.',
+    confirmText: '숨김 해제',
+  })
+  if (!ok) return
+  unhiding.value = true
+  try {
+    const result = await unhideContent('thread', target.id)
+    if (thread.value?.id === target.id) {
+      thread.value = { ...thread.value, is_hidden: Boolean(result?.is_hidden) }
+    }
+    toast.success('숨김을 해제했어요. 이제 모든 사용자에게 보여요.')
+  } catch (e) {
+    toast.error(e)
+  } finally {
+    unhiding.value = false
+  }
+}
+
 /* ---------- 신고 ---------- */
 const report = ref({ open: false, targetType: 'thread', targetId: 0, excerpt: '' })
 
@@ -155,14 +192,17 @@ function openReport(targetType, target) {
     <div v-else class="detail">
       <ThreadArticle :thread="thread">
         <template
-          v-if="permissions.canEdit || permissions.canDelete || permissions.canReport"
+          v-if="canUnhide || permissions.canEdit || permissions.canDelete || permissions.canReport"
           #actions
         >
           <ThreadActions
             :thread-id="thread.id"
             :permissions="permissions"
             :deleting="deleting"
+            :can-unhide="canUnhide"
+            :unhiding="unhiding"
             @delete="onDelete"
+            @unhide="onUnhide"
             @report="openReport('thread', thread)"
           />
         </template>
@@ -182,7 +222,7 @@ function openReport(targetType, target) {
       </div>
 
       <CommentSection
-        :key="thread.id"
+        :key="`${thread.id}-${viewerId}`"
         :thread-id="thread.id"
         :is-thread-owner="permissions.canEdit"
         :thread-author-id="thread.user?.id ?? null"

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 
+import { useAuthStore } from '@/stores/auth'
 import ProfileView from '@/views/profile/ProfileView.vue'
 import { mockHttp } from '@/test/mockAdapter'
 
@@ -83,7 +84,12 @@ beforeEach(() => {
   setActivePinia(createPinia())
   mock = mockHttp((config) => {
     const routes = {
-      '/users/alice/': [200, user('alice')],
+      '/users/alice/': [
+        200,
+        user('alice', { is_following: config.headers?.get?.('Authorization') === 'Bearer t' }),
+      ],
+      '/users/Alice/': [200, user('alice')],
+      '/users/Alice/threads/': [200, page([thread])],
       '/users/bob/': [200, user('bob', { threads_count: 0, badges: [] })],
       '/users/alice/threads/': [200, page([thread])],
       '/users/bob/threads/': [200, page([])],
@@ -137,5 +143,28 @@ describe('ProfileView', () => {
   it('없는 사용자면 안내를 보여 준다', async () => {
     await mountAt('/users/nobody')
     expect(wrapper.text()).toContain('사용자를 찾을 수 없어요')
+  })
+
+  it('URL 의 대소문자가 달라도 내 프로필이면 설정 버튼을 보여 준다(id 비교)', async () => {
+    const auth = useAuthStore()
+    auth.accessToken = 't'
+    auth.me = { id: 5, username: 'alice' }
+    await mountAt('/users/Alice')
+
+    expect(wrapper.find('a[href="/settings"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-pressed]').exists()).toBe(false)
+  })
+
+  it('로그인 상태가 바뀌면 보는 사람 기준 값(is_following)을 다시 불러온다', async () => {
+    await mountAt('/users/alice')
+    expect(mock.calls.filter((c) => c.url === '/users/alice/')).toHaveLength(1)
+
+    const auth = useAuthStore()
+    auth.accessToken = 't'
+    auth.me = { id: 99, username: 'viewer' }
+    await flushPromises()
+
+    expect(mock.calls.filter((c) => c.url === '/users/alice/')).toHaveLength(2)
+    expect(wrapper.get('[aria-pressed]').attributes('aria-pressed')).toBe('true')
   })
 })

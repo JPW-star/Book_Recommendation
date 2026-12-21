@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/http'
 import {
   EMAIL_CONFLICT_MESSAGE,
+  GOOGLE_DISABLED_MESSAGE,
   googleErrorMessage,
+  isGoogleDisabledError,
   toFormErrors,
   validateSignUp,
 } from '@/components/auth/formErrors'
@@ -79,6 +81,19 @@ describe('googleErrorMessage', () => {
   it('invalid_google_token 은 서버 메시지를 쓴다', () => {
     const err = new ApiError({ status: 400, code: 'invalid_google_token', message: '토큰 오류' })
     expect(googleErrorMessage(err)).toBe('토큰 오류')
+  })
+
+  it('503 google_login_disabled 만 비활성으로 본다(google_unavailable 은 일시 장애)', () => {
+    const disabled = new ApiError({ status: 503, code: 'google_login_disabled', message: 'off' })
+    const unavailable = new ApiError({
+      status: 503,
+      code: 'google_unavailable',
+      message: '잠시 후',
+    })
+    expect(isGoogleDisabledError(disabled)).toBe(true)
+    expect(isGoogleDisabledError(unavailable)).toBe(false)
+    expect(googleErrorMessage(disabled)).toBe(GOOGLE_DISABLED_MESSAGE)
+    expect(googleErrorMessage(unavailable)).toBe('잠시 후')
   })
 })
 

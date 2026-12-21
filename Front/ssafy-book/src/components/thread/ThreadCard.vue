@@ -9,6 +9,7 @@
  * - showBook: 책 정보 표시(책 상세 페이지 안에서는 false)
  * - showAuthor: 작성자 표시(프로필 페이지 안에서는 false)
  * - headingLevel: 기본 3
+ * staff 응답에만 있는 `is_hidden` 이 true 면 하단에 '숨김' 배지를 보여 준다.
  *
  * Slots: actions(카드 하단 오른쪽 — 링크 위 레이어)
  */
@@ -19,6 +20,7 @@ import { getRank } from '@/utils/constants'
 import { formatDate, formatNumber, formatRelative } from '@/utils/format'
 import AppIcon from '@/components/common/AppIcon.vue'
 import BookCover from '@/components/common/BookCover.vue'
+import Chip from '@/components/common/Chip.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 
 const props = defineProps({
@@ -86,7 +88,14 @@ const bookTo = computed(() =>
         :to="bookTo"
         class="thread-card__book"
       >
-        <BookCover :src="book.cover" :title="book.title" width="44px" rounded="sm" decorative />
+        <BookCover
+          class="thread-card__cover"
+          :src="book.cover"
+          :title="book.title"
+          width="44px"
+          rounded="sm"
+          decorative
+        />
         <span class="thread-card__book-text">
           <span class="sr-only">도서: </span>
           <span class="thread-card__book-title">{{ book.title }}</span>
@@ -96,6 +105,15 @@ const bookTo = computed(() =>
     </div>
 
     <footer class="thread-card__footer">
+      <Chip
+        v-if="thread.is_hidden === true"
+        class="thread-card__hidden"
+        tone="danger"
+        size="sm"
+        title="숨김 처리된 글"
+      >
+        숨김<span class="sr-only"> 처리된 글</span>
+      </Chip>
       <span class="thread-card__stat" :class="{ 'is-liked': thread.is_liked }">
         <AppIcon name="heart" :size="16" :filled="thread.is_liked" />
         <span class="sr-only">{{ thread.is_liked ? '내가 좋아요 누름, ' : '' }}좋아요</span>
@@ -263,6 +281,11 @@ const bookTo = computed(() =>
 
 .thread-card__book:hover {
   background: var(--garden-50);
+}
+
+/* 책 제목이 길어 줄바꿈돼도 표지가 44px 아래로 눌리지 않게 */
+.thread-card__cover {
+  flex-shrink: 0;
 }
 
 .thread-card__book-text {

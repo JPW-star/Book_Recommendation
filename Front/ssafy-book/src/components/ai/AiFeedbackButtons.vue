@@ -2,10 +2,13 @@
 /**
  * AiFeedbackButtons — 추천 한 권에 대한 👍/👎 (POST /recommendations/{id}/feedback/).
  * 누르면 바로 눌린 상태로 바뀌고(낙관적), 실패하면 이전 상태로 되돌린다. 같은 버튼을 다시 누르면 아무 일도 없다.
+ * 서버는 (로그, 책, 사용자) 기준 upsert 라 👍 → 👎 전환도 된다.
  *
- * Props: logId(추천 로그 id), bookId, bookTitle(접근 가능한 이름용)
+ * Props
+ * - logId(추천 로그 id), bookId, bookTitle(접근 가능한 이름용)
+ * - initialValue: 이미 저장된 피드백(추천 기록의 `feedback`: 1 | -1 | null) — 그 버튼이 눌린 채로 시작한다
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { sendRecommendationFeedback } from '@/api/recommendations'
 import AppIcon from '@/components/common/AppIcon.vue'
@@ -15,23 +18,43 @@ const props = defineProps({
   logId: { type: Number, required: true },
   bookId: { type: Number, required: true },
   bookTitle: { type: String, default: '' },
+  initialValue: {
+    type: Number,
+    default: null,
+    validator: (v) => v === null || v === 1 || v === -1,
+  },
 })
 
 const toast = useToast()
 
+const normalize = (value) => (value === 1 || value === -1 ? value : null)
+
 /** @type {import('vue').Ref<1|-1|null>} */
-const vote = ref(null)
+const vote = ref(normalize(props.initialValue))
 const pending = ref(false)
+/** 이번 화면에서 직접 눌렀는지(저장돼 있던 값에는 감사 문구를 띄우지 않는다) */
+const votedNow = ref(false)
+
+// 목록을 다시 불러와 저장된 값이 바뀌면 따라간다(보내는 중이면 사용자 선택을 유지).
+watch(
+  () => props.initialValue,
+  (value) => {
+    if (!pending.value) vote.value = normalize(value)
+  },
+)
 
 async function send(value) {
   if (pending.value || vote.value === value) return
   const previous = vote.value
+  const previousVotedNow = votedNow.value
   vote.value = value
+  votedNow.value = true
   pending.value = true
   try {
     await sendRecommendationFeedback(props.logId, { book_id: props.bookId, value })
   } catch (error) {
     vote.value = previous
+    votedNow.value = previousVotedNow
     toast.error(error)
   } finally {
     pending.value = false
@@ -65,7 +88,7 @@ async function send(value) {
       <AppIcon name="thumbs-down" :size="18" />
     </button>
     <span class="feedback__thanks" role="status">
-      {{ vote !== null ? '의견 고마워요!' : '' }}
+      {{ votedNow && vote !== null ? '의견 고마워요!' : '' }}
     </span>
   </div>
 </template>

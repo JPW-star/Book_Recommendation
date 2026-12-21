@@ -1,6 +1,7 @@
 <script setup>
 /**
  * AsyncListState — 페이지네이션 목록의 네 가지 상태(로딩 / 에러 / 빈 목록 / 항목)를 한 곳에서 그린다.
+ * 불러온 항목을 모두 지웠어도 다음 페이지가 남아 있으면 빈 안내 대신 목록 끝(무한 스크롤·더 보기)을 보여 준다.
  *
  * Props
  * - list (필수): reactive(usePaginatedList(...))
@@ -37,7 +38,7 @@ defineProps({
 
 <template>
   <div class="list-state">
-    <template v-if="list.items.length">
+    <template v-if="list.items.length || (list.loaded && list.hasMore && !list.error)">
       <slot :items="list.items" />
       <ListFooter :list="list" :manual="manual" :end-text="endText" />
     </template>

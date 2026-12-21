@@ -2,9 +2,13 @@
 /**
  * ThreadLikeButton — 좋아요 토글 버튼(aria-pressed). 상태 변경은 부모(useThreadLike)가 한다.
  *
+ * 접근 가능한 이름은 '좋아요 N개'로 고정하고(눌림 상태는 aria-pressed 가 알린다), 화면 글자는 보조기기에서 숨긴다.
+ *
  * Props: liked, count, busy(요청 중 — 다시 누르지 못하게 aria-disabled)
  * Emits: toggle
  */
+import { computed } from 'vue'
+
 import AppIcon from '@/components/common/AppIcon.vue'
 import { formatNumber } from '@/utils/format'
 
@@ -16,6 +20,8 @@ const props = defineProps({
 
 const emit = defineEmits(['toggle'])
 
+const label = computed(() => `좋아요 ${formatNumber(props.count)}개`)
+
 function onClick() {
   if (!props.busy) emit('toggle')
 }
@@ -26,15 +32,14 @@ function onClick() {
     type="button"
     class="like-button"
     :class="{ 'is-liked': liked }"
+    :aria-label="label"
     :aria-pressed="String(liked)"
     :aria-disabled="busy ? 'true' : undefined"
     @click="onClick"
   >
     <AppIcon name="heart" :size="20" :filled="liked" />
-    <span>좋아요</span>
-    <span class="like-button__count" aria-live="polite">
-      <span class="sr-only">, </span>{{ formatNumber(count) }}<span class="sr-only">개</span>
-    </span>
+    <span aria-hidden="true">좋아요</span>
+    <span class="like-button__count" aria-hidden="true">{{ formatNumber(count) }}</span>
   </button>
 </template>
 

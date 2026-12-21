@@ -19,7 +19,7 @@ import BaseButton from '@/components/common/BaseButton.vue'
 import BaseModal from '@/components/common/BaseModal.vue'
 import { DEFAULT_BADGES, resolveBadge } from '@/components/profile/badges'
 import AchievementVisual from './AchievementVisual.vue'
-import { createAchievementQueue } from './achievementQueue'
+import { createAchievementQueue, fetchAllUnread } from './achievementQueue'
 import { getNotificationMessage } from './notificationMeta'
 
 const auth = useAuthStore()
@@ -27,8 +27,8 @@ const store = useNotificationStore()
 const router = useRouter()
 
 const achievements = createAchievementQueue({
-  fetchUnread: () =>
-    listNotifications({ unread: true, page_size: 20 }).then((data) => data?.results ?? []),
+  // 알림 API 에 type 필터가 없어 읽지 않은 알림을 여러 페이지(최대 500개) 훑는다.
+  fetchUnread: () => fetchAllUnread((params) => listNotifications(params)),
   markRead: (n) => store.markRead(n.id, { wasUnread: true }),
 })
 

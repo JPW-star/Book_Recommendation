@@ -2,6 +2,8 @@
 /**
  * TabNav — WAI-ARIA 탭 목록(role=tablist). 방향키/Home/End 로 이동하며 선택된다(자동 활성화).
  * 패널은 부모가 그린다: <div role="tabpanel" :id="`${idPrefix}-panel-${value}`" :aria-labelledby="`${idPrefix}-tab-${value}`">
+ * 보통은 선택된 탭의 패널만 DOM 에 있으므로 aria-controls 는 선택된 탭에만 붙인다(없는 id 를 가리키지 않게).
+ * 모든 패널을 늘 그려 두는 화면(v-show 등)은 allPanelsRendered 를 켠다.
  *
  * v-model: 선택된 탭 value
  * Props
@@ -9,6 +11,7 @@
  * - ariaLabel: 탭 목록 이름(필수 권장)
  * - idPrefix: 탭/패널 id 접두사 (기본 자동)
  * - variant: 'underline' | 'pill'
+ * - allPanelsRendered: 모든 탭의 패널이 DOM 에 있으면 true → 모든 탭에 aria-controls
  * Emits: update:modelValue, change(value)
  */
 import { nextTick, ref, useId } from 'vue'
@@ -24,6 +27,7 @@ const props = defineProps({
     default: 'underline',
     validator: (v) => ['underline', 'pill'].includes(v),
   },
+  allPanelsRendered: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['change'])
@@ -69,7 +73,9 @@ const isSelected = (tab, index) =>
       class="tabs__tab"
       :class="{ 'is-selected': isSelected(tab, index) }"
       :aria-selected="String(isSelected(tab, index))"
-      :aria-controls="`${prefix}-panel-${tab.value}`"
+      :aria-controls="
+        allPanelsRendered || isSelected(tab, index) ? `${prefix}-panel-${tab.value}` : undefined
+      "
       :tabindex="isSelected(tab, index) ? 0 : -1"
       :disabled="tab.disabled"
       @click="select(tab)"

@@ -46,10 +46,17 @@ export function useFormErrors(fieldNames, { fieldMap } = {}) {
     return result
   }
 
-  /** 첫 번째 잘못된 컨트롤로 포커스를 옮긴다(없으면 아무것도 하지 않는다). */
+  /**
+   * 첫 번째 잘못된 컨트롤로 포커스를 옮긴다. 필드 에러 없이 폼 전체 에러만 있으면
+   * 폼 알림 상자(FormAlert, tabindex=-1)로 옮겨 스크린리더가 읽고 포커스가 body 로 빠지지 않게 한다.
+   */
   async function focusFirstInvalid(root) {
     await nextTick()
-    toValue(root)?.querySelector?.('[aria-invalid="true"]')?.focus()
+    const el = toValue(root)
+    const target =
+      el?.querySelector?.('[aria-invalid="true"]') ??
+      (formError.value ? el?.querySelector?.('[data-form-alert]') : null)
+    target?.focus()
   }
 
   return { errors, formError, clear, reset, setLocal, fromError, focusFirstInvalid }

@@ -81,4 +81,33 @@ describe('router guards', () => {
     await router.push('/nope/deep')
     expect(router.currentRoute.value.name).toBe('notFound')
   })
+
+  it('같은 경로에서 쿼리만 바뀌면 화면이 정한 동적 제목을 덮지 않는다', async () => {
+    session(null)
+    const router = makeRouter()
+    await router.push('/books?category=1')
+    // 화면(useDocumentTitle)이 데이터에 맞춰 바꾼 제목
+    document.title = '소설 도서 · Book the Garden'
+
+    await router.push('/books?category=1&ordering=-rating')
+    expect(document.title).toBe('소설 도서 · Book the Garden')
+
+    await router.push('/users/minji?tab=badges')
+    expect(document.title).toBe('프로필 · Book the Garden')
+    document.title = 'minji님의 정원 · Book the Garden'
+    await router.push('/users/minji?tab=stats')
+    expect(document.title).toBe('minji님의 정원 · Book the Garden')
+
+    // 다른 경로로 가면 라우트 제목으로 바뀐다.
+    await router.push('/users/seojun')
+    expect(document.title).toBe('프로필 · Book the Garden')
+  })
+
+  it('첫 이동은 같은 경로여도 제목을 정한다', async () => {
+    session(null)
+    document.title = 'x'
+    const router = makeRouter()
+    await router.push('/')
+    expect(document.title).toBe('Book the Garden')
+  })
 })

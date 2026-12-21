@@ -15,7 +15,12 @@ import BaseButton from '@/components/common/BaseButton.vue'
 import FormField from '@/components/common/FormField.vue'
 import { LIMITS } from '@/utils/constants'
 import ChoiceChips from './ChoiceChips.vue'
-import { createRecommendationForm, validateRecommendationForm } from './useRecommendation'
+import {
+  ALL_CATEGORIES,
+  ALL_CATEGORIES_LABEL,
+  createRecommendationForm,
+  validateRecommendationForm,
+} from './useRecommendation'
 
 const props = defineProps({
   options: { type: Object, required: true },
@@ -29,9 +34,11 @@ const form = reactive(createRecommendationForm())
 const clientErrors = ref({})
 const root = ref(null)
 
-const categoryOptions = computed(() =>
-  (props.options.categories ?? []).map((c) => ({ value: c.id, label: c.name })),
-)
+/** 맨 앞은 '전체 분야'(category: null 로 보낸다). 기본은 여전히 아무것도 고르지 않은 상태다. */
+const categoryOptions = computed(() => [
+  { value: ALL_CATEGORIES, label: ALL_CATEGORIES_LABEL },
+  ...(props.options.categories ?? []).map((c) => ({ value: c.id, label: c.name })),
+])
 const errors = computed(() => ({ ...props.serverErrors, ...clientErrors.value }))
 
 // 값을 고치면 그 필드의 클라이언트 에러는 지운다.

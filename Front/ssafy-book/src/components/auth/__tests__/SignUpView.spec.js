@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { resetGoogleSignInConfig } from '@/composables/useGoogleSignIn'
 import { useAuthStore } from '@/stores/auth'
 import { mockHttp } from '@/test/mockAdapter'
 import SignUpView from '@/views/auth/SignUpView.vue'
@@ -10,6 +11,16 @@ import SignUpView from '@/views/auth/SignUpView.vue'
 const Stub = { render: () => null }
 let mock
 let wrapper
+
+/** 구글 로그인은 꺼져 있다(GET /auth/config/ → client id null). 나머지는 handler 가 답한다. */
+function server(handler) {
+  mock = mockHttp((config) =>
+    config.url === '/auth/config/' ? [200, { google_client_id: null }] : handler(config),
+  )
+}
+
+/** 인증 설정 조회를 뺀 요청들 */
+const apiCalls = () => mock.calls.filter((c) => c.url !== '/auth/config/')
 
 async function setup(path = '/signup?redirect=/ai') {
   const router = createRouter({
@@ -43,7 +54,7 @@ const VALID = {
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
+  resetGoogleSignInConfig()
 })
 
 afterEach(() => {
@@ -54,20 +65,20 @@ afterEach(() => {
 
 describe('SignUpView', () => {
   it('비밀번호가 다르면 요청하지 않고 필드 에러를 보여 준다', async () => {
-    mock = mockHttp(() => [201, {}])
+    server(() => [201, {}])
     await setup()
     await fill({ ...VALID, password2: 'other1234!' })
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(mock.calls).toHaveLength(0)
+    expect(apiCalls()).toHaveLength(0)
     const confirm = wrapper.find('input[name="password2"]')
     expect(confirm.attributes('aria-invalid')).toBe('true')
     expect(wrapper.text()).toContain('비밀번호가 서로 달라요.')
   })
 
   it('서버 400 필드 에러를 각 필드에, non_field_errors 는 폼 알림에 보여 준다', async () => {
-    mock = mockHttp(() => [
+    server(() => [
       400,
       {
         code: 'validation_error',
@@ -84,7 +95,7 @@ describe('SignUpView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(mock.calls[0].url).toBe('/auth/register/')
+    expect(apiCalls()[0].url).toBe('/auth/register/')
     expect(wrapper.text()).toContain('이미 사용 중인 아이디예요.')
     expect(wrapper.text()).toContain('이미 가입된 이메일이에요.')
     expect(wrapper.find('[role="alert"].form-alert').text()).toContain(
@@ -99,13 +110,13 @@ describe('SignUpView', () => {
 
   it('가입에 성공하면 세션을 채우고 redirect 로 이동한다', async () => {
     const me = { id: 1, username: 'garden', email: 'g@example.com' }
-    mock = mockHttp(() => [201, { access: 'tok', user: me }])
+    server(() => [201, { access: 'tok', user: me }])
     const { router } = await setup()
     await fill(VALID)
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(JSON.parse(mock.calls[0].data)).toEqual(VALID)
+    expect(JSON.parse(apiCalls()[0].data)).toEqual(VALID)
     expect(useAuthStore().isLoggedIn).toBe(true)
     expect(router.currentRoute.value.fullPath).toBe('/ai')
   })

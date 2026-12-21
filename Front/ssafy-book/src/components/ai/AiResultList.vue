@@ -1,8 +1,9 @@
 <script setup>
 /**
- * AiResultList — 추천 결과 3권(책 카드 + 추천 이유 + 👍/👎). source 가 FALLBACK 이면 대체 추천임을 알린다.
+ * AiResultList — 추천 결과 3권(책 카드 + 추천 이유 + 👍/👎). source 가 FALLBACK 이면 대체 추천임을 알린다
+ * (문구는 fallback_reason 에 따라 describeFallback 이 고른다).
  *
- * Props: result (필수) — {id, source:'AI'|'FALLBACK', items:[{book: BookList, reason}]}
+ * Props: result (필수) — {id, source:'AI'|'FALLBACK', fallback_reason?, items:[{book: BookList, reason}]}
  * Expose: focus() — 결과 제목으로 포커스(요청 완료 후 스크린리더 안내)
  */
 import { computed, ref } from 'vue'
@@ -11,13 +12,15 @@ import BookCard from '@/components/book/BookCard.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import Chip from '@/components/common/Chip.vue'
 import AiFeedbackButtons from './AiFeedbackButtons.vue'
+import { FALLBACK_RETRY_HINT, describeFallback } from './useRecommendation'
 
 const props = defineProps({
   result: { type: Object, required: true },
 })
 
 const heading = ref(null)
-const isFallback = computed(() => props.result.source === 'FALLBACK')
+const fallback = computed(() => describeFallback(props.result))
+const isFallback = computed(() => Boolean(fallback.value))
 const items = computed(() => (props.result.items ?? []).filter((item) => item?.book))
 
 defineExpose({ focus: () => heading.value?.focus() })
@@ -29,7 +32,7 @@ defineExpose({ focus: () => heading.value?.focus() })
       <h2 id="ai-results-title" ref="heading" class="ai-results__title" tabindex="-1">
         당신을 위해 고른 {{ items.length }}권
       </h2>
-      <Chip v-if="isFallback" tone="gold" size="sm">대체 추천</Chip>
+      <Chip v-if="isFallback" tone="gold" size="sm">{{ fallback.label }}</Chip>
       <Chip v-else tone="garden" size="sm">
         <template #icon><AppIcon name="sparkles" :size="14" /></template>
         AI 추천
@@ -38,8 +41,10 @@ defineExpose({ focus: () => heading.value?.focus() })
 
     <p v-if="isFallback" class="ai-results__notice" role="note">
       <AppIcon name="info" :size="18" />
-      AI 응답이 지연되어 같은 장르의 인기 도서로 대신 골랐어요. 잠시 후 다시 시도하면 맞춤 추천을
-      받을 수 있어요.
+      <span>
+        {{ fallback.message }}
+        <template v-if="fallback.retryable">{{ FALLBACK_RETRY_HINT }}</template>
+      </span>
     </p>
 
     <ol class="ai-results__list" role="list">

@@ -1,7 +1,7 @@
 <script setup>
 /**
  * AI 추천 (/ai, 로그인 필요) — 탭: 추천 받기 / 추천 기록 (?tab=history 와 동기화).
- * 추천 받기: 조건 폼 → (최대 수십 초) 단계별 진행 안내·취소 → 결과 3권 + 피드백. 아래에 "당신을 위한 추천".
+ * 추천 받기: 조건 폼 → (최대 수십 초) 단계별 진행 안내·취소 → 결과 3권 + 피드백. 아래에 "취향 저격 추천"(for-you).
  */
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

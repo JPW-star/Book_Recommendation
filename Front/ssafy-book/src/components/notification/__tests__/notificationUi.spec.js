@@ -69,11 +69,15 @@ describe('NotificationBell', () => {
   it('열면 최근 알림을 불러오고, 알림을 누르면 읽음 처리하고 개수를 줄인 뒤 닫힌다', async () => {
     setup(2)
     await router.push('/')
+    const server = { unread: 2 }
     mock = mockHttp((config) => {
-      if (config.url === '/notifications/unread-count/') return [200, { count: 2 }]
+      if (config.url === '/notifications/unread-count/') return [200, { count: server.unread }]
       if (config.url === '/notifications/')
         return [200, page([note(2, 'THREAD_LIKE'), note(1, 'FOLLOW')])]
-      if (config.url === '/notifications/2/read/') return [204, null]
+      if (config.url === '/notifications/2/read/') {
+        server.unread -= 1
+        return [204, null]
+      }
       return [404, null]
     })
     const wrapper = mountWith(NotificationBell)
@@ -150,6 +154,28 @@ describe('AchievementModal', () => {
     expect(dialog()).toBeNull()
   })
 
+  it('읽지 않은 알림이 한 페이지를 넘어도 뒤 페이지의 축하 알림을 찾는다', async () => {
+    setup(101)
+    await router.push('/')
+    const likes = Array.from({ length: 100 }, (_, i) => note(i + 10, 'THREAD_LIKE'))
+    mock = mockHttp((config) => {
+      if (config.url !== '/notifications/') return [404, null]
+      return config.params.page === 1
+        ? [200, { count: 101, next: 'p2', previous: null, results: likes }]
+        : [200, page([note(4, 'LEVEL_UP', { actor: null, thread: null, payload: { rank: 'R2' } })])]
+    })
+
+    mountWith(AchievementModal)
+    await flushPromises()
+
+    const listCalls = mock.calls.filter((c) => c.url === '/notifications/')
+    expect(listCalls.map((c) => c.params)).toEqual([
+      { unread: true, page: 1, page_size: 100 },
+      { unread: true, page: 2, page_size: 100 },
+    ])
+    expect(dialog()).not.toBeNull()
+  })
+
   it('읽지 않은 알림이 없으면 아무것도 요청하지 않는다', async () => {
     mock = mockHttp(() => [404, null])
     mountWith(AchievementModal)
@@ -164,10 +190,13 @@ describe('NotificationsView', () => {
   it('누르면 읽음 처리하고, 모두 읽음은 목록과 개수를 함께 갱신한다', async () => {
     setup(2)
     await router.push('/notifications')
+    const server = { unread: 2 }
     mock = mockHttp((config) => {
-      if (config.url === '/notifications/unread-count/') return [200, { count: 2 }]
+      if (config.url === '/notifications/unread-count/') return [200, { count: server.unread }]
       if (config.url === '/notifications/')
         return [200, page([note(2, 'THREAD_COMMENT'), note(1, 'CONTENT_HIDDEN', { actor: null })])]
+      if (config.url === '/notifications/read-all/') server.unread = 0
+      else if (config.method === 'post') server.unread -= 1
       if (config.method === 'post') return [204, null]
       return [404, null]
     })

@@ -3,8 +3,10 @@ import { effectScope } from 'vue'
 
 import { ApiError } from '@/api/http'
 import {
+  ALL_CATEGORIES,
   buildRecommendationPayload,
   createRecommendationForm,
+  describeFallback,
   describeRecommendationError,
   useRecommendation,
   validateRecommendationForm,
@@ -53,6 +55,40 @@ describe('recommendation form helpers', () => {
     expect(
       validateRecommendationForm({ ...filled, extraRequest: '가'.repeat(301) }).extra_request,
     ).toContain('300')
+  })
+
+  it("'전체 분야'는 고른 것으로 치고 category: null 로 보낸다(명세 §4.8)", () => {
+    const all = { ...filled, category: ALL_CATEGORIES }
+    expect(validateRecommendationForm(all)).toEqual({})
+    expect(buildRecommendationPayload(all)).toEqual({
+      category: null,
+      mood: '잔잔한',
+      difficulty: '일반 독서',
+    })
+    // 아무것도 고르지 않은 상태(null)는 여전히 에러다.
+    expect(validateRecommendationForm({ ...filled, category: null }).category).toBeTruthy()
+    expect(createRecommendationForm().category).toBeNull()
+  })
+
+  it('describeFallback: fallback_reason 별로 문구를 고르고 AI 추천이면 null', () => {
+    const fb = (fallback_reason) => describeFallback({ source: 'FALLBACK', fallback_reason })
+
+    expect(describeFallback({ source: 'AI', fallback_reason: null })).toBeNull()
+    expect(describeFallback({ source: 'AI', fallback_reason: 'partial' })).toBeNull()
+    expect(describeFallback(null)).toBeNull()
+
+    expect(fb('not_configured')).toMatchObject({ label: '대체 추천', retryable: false })
+    expect(fb('not_configured').message).toContain('아직 준비되지 않아')
+    expect(fb('unavailable')).toMatchObject({ retryable: true })
+    expect(fb('unavailable').message).toContain('지연')
+    expect(fb('no_candidates').message).toContain('후보가 부족해')
+    expect(fb('partial')).toMatchObject({ label: '일부 대체 추천', retryable: false })
+    expect(fb('partial').message).toContain('일부는 인기 도서로')
+    // 모르는 이유·null(아직 배포 전 백엔드)은 중립 문구, 다시 시도 안내 없음
+    for (const reason of [null, undefined, 'something_new']) {
+      expect(fb(reason)).toMatchObject({ label: '대체 추천', retryable: false })
+      expect(fb(reason).message).not.toContain('지연')
+    }
   })
 
   it('429·타임아웃·서버 오류를 사용자 문구로 바꾼다', () => {
@@ -117,6 +153,22 @@ describe('useRecommendation', () => {
     expect(request.mock.calls[1][0]).toEqual(request.mock.calls[0][0])
     expect(rec.error.value).toBeNull()
     expect(rec.result.value.source).toBe('FALLBACK')
+  })
+
+  it("'전체 분야'로 실패한 요청도 retry() 가 category: null 로 다시 보낸다", async () => {
+    const request = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError({ status: 503, code: 'server_error', message: '오류' }))
+      .mockResolvedValueOnce({ id: 3, source: 'AI', items: [] })
+    const rec = useRecommendation({ request })
+
+    await rec.submit({ ...filled, category: ALL_CATEGORIES })
+    await rec.retry()
+
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request.mock.calls[0][0].category).toBeNull()
+    expect(request.mock.calls[1][0].category).toBeNull()
+    expect(rec.result.value.id).toBe(3)
   })
 
   it('스코프가 끝나면(화면 이탈) 진행 중인 요청을 취소한다', async () => {

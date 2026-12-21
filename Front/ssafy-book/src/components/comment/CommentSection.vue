@@ -1,7 +1,9 @@
 <script setup>
 /**
  * CommentSection — 스레드 상세의 댓글 영역: 목록(오래된 순, 더 보기), 작성, 수정·삭제·신고.
- * 상태는 이 컴포넌트에만 있다. 부모는 스레드가 바뀔 때 :key="threadId" 로 새로 만든다.
+ * 상태는 이 컴포넌트에만 있다. 부모는 스레드(또는 보는 사람)가 바뀔 때 :key 로 새로 만든다.
+ * 불러온 댓글을 모두 지웠어도 다음 페이지가 남아 있으면 빈 안내 대신 이어서 불러온다.
+ * staff 에게는 숨김 댓글에 is_hidden 이 오므로 '숨김 해제'(POST /moderation/comment/{id}/unhide/)를 처리한다.
  *
  * Props
  * - threadId (필수)
@@ -9,10 +11,11 @@
  * - threadAuthorId: 스레드 작성자 id('작성자' 표시)
  * Emits: count-change(delta:number), report(comment)
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { getFieldErrors } from '@/api/http'
 import { createComment, deleteComment } from '@/api/comments'
+import { unhideContent } from '@/api/moderation'
 import BaseButton from '@/components/common/BaseButton.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { getCommentPermissions } from '@/components/thread/permissions'
@@ -50,6 +53,18 @@ const viewer = computed(() => ({
 const permissionsOf = (comment) => getCommentPermissions(comment, viewer.value)
 
 const firstLoading = computed(() => list.loading.value && !list.loaded.value)
+/** 더 받을 댓글이 남았는지(불러온 것을 모두 지웠어도 true 일 수 있다) */
+const canLoadMore = computed(() => list.loaded.value && list.hasMore.value)
+const isEmpty = computed(() => comments.value.length === 0 && !list.hasMore.value)
+
+// 불러온 댓글을 모두 지워 목록이 비었는데 다음 페이지가 있으면 바로 이어서 불러온다.
+watch(
+  () =>
+    comments.value.length === 0 && canLoadMore.value && !list.loading.value && !list.error.value,
+  (shouldLoad) => {
+    if (shouldLoad) list.loadMore()
+  },
+)
 
 /* ---------- 작성 ---------- */
 const draft = ref('')
@@ -72,6 +87,25 @@ async function create() {
     else toast.error(error)
   } finally {
     submitting.value = false
+  }
+}
+
+/* ---------- 숨김 해제(staff) ---------- */
+const unhiding = ref(new Set())
+
+async function onUnhide(comment) {
+  if (unhiding.value.has(comment.id)) return
+  unhiding.value = new Set(unhiding.value).add(comment.id)
+  try {
+    const result = await unhideContent('comment', comment.id)
+    replace({ ...comment, is_hidden: Boolean(result?.is_hidden) })
+    toast.success('댓글 숨김을 해제했어요.')
+  } catch (error) {
+    toast.error(error)
+  } finally {
+    const next = new Set(unhiding.value)
+    next.delete(comment.id)
+    unhiding.value = next
   }
 }
 
@@ -125,28 +159,25 @@ async function onDelete(comment) {
       </template>
     </EmptyState>
 
-    <p v-else-if="comments.length === 0" class="comments__empty">
-      아직 댓글이 없어요. 첫 댓글을 남겨 보세요 🌱
-    </p>
+    <p v-else-if="isEmpty" class="comments__empty">아직 댓글이 없어요. 첫 댓글을 남겨 보세요 🌱</p>
 
-    <ul v-else class="comments__list" role="list">
+    <ul v-else-if="comments.length" class="comments__list" role="list">
       <li v-for="comment in comments" :key="comment.id" class="comments__item">
         <CommentItem
           :comment="comment"
           :permissions="permissionsOf(comment)"
           :busy="deleting.has(comment.id)"
+          :unhiding="unhiding.has(comment.id)"
           :is-thread-author="threadAuthorId !== null && comment.user?.id === threadAuthorId"
           @updated="replace"
           @delete="onDelete"
           @report="emit('report', $event)"
+          @unhide="onUnhide"
         />
       </li>
     </ul>
 
-    <div
-      v-if="list.loaded.value && comments.length > 0 && list.hasMore.value"
-      class="comments__more"
-    >
+    <div v-if="canLoadMore && !(list.error.value && comments.length === 0)" class="comments__more">
       <p v-if="list.error.value" class="comments__more-error" role="alert">
         {{ list.error.value.message }}
       </p>

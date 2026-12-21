@@ -1,6 +1,8 @@
 <script setup>
 /**
  * FormAlert — 폼 전체에 대한 안내/에러 상자. message 가 비면 아무것도 그리지 않는다.
+ * 필드 에러 없이 폼 에러만 있을 때 useFormErrors().focusFirstInvalid 가 이 상자로 포커스를 옮긴다
+ * (tabindex=-1, data-form-alert).
  *
  * Props
  * - message: 보여 줄 문장
@@ -20,6 +22,8 @@ defineProps({
     class="form-alert"
     :class="`form-alert--${tone}`"
     :role="tone === 'error' ? 'alert' : 'status'"
+    tabindex="-1"
+    data-form-alert
   >
     <AppIcon :name="tone === 'error' ? 'alert' : 'info'" :size="18" class="form-alert__icon" />
     <p class="form-alert__text">{{ message }}</p>
@@ -36,6 +40,14 @@ defineProps({
   line-height: 1.5;
   border-radius: var(--radius-md);
   border: 1px solid;
+}
+
+.form-alert:focus {
+  outline: none;
+}
+
+.form-alert:focus-visible {
+  box-shadow: var(--focus-ring);
 }
 
 .form-alert--error {

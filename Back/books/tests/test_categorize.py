@@ -142,3 +142,181 @@ def test_unknown_current_falls_back_to_etc():
 def test_category_table():
     assert [d.name for d in c.CATEGORIES][:2] == [c.NOVEL, c.POEM_ESSAY]
     assert len({d.slug for d in c.CATEGORIES}) == len(c.CATEGORIES)
+
+
+# ---------------------------------------------------------------------------
+# fallback rules for low-trust source labels (no Aladin path)
+# ---------------------------------------------------------------------------
+# Books that the browser E2E found labelled 소설 (source data excerpts).
+E2E_MISLABELLED = [
+    pytest.param(
+        "코스모스",
+        "사이언스북스",
+        "<콘택트>, <창백한 푸른 점> 등의 지은이 칼 세이건의 저작 중에서 가장 유명한 이 책은 "
+        "우주, 별, 지구, 그리고 인간이 어우러져 빚어내는 매혹과 탐구의 역사를 매끄러운 글과 "
+        "멋진 사진으로 담아내어, 출간 20년이 훌쩍 넘은 지금도 가장 읽을만한 교양서 중 하나로 "
+        "자리매김하고 있다.",
+        c.SCIENCE_IT,
+        id="cosmos",
+    ),
+    pytest.param(
+        "코스모스 - 가능한 세계들",
+        "사이언스북스",
+        "전설적인 과학 대서사 「코스모스」 시리즈의 최신작. 수식과 기호로 가려진 과학의 베일을 "
+        "살짝 걷어 보면, 과학은 자연과 인간이 어우러져 만들어 내는 흥미진진한 이야기이다.",
+        c.SCIENCE_IT,
+        id="cosmos-possible-worlds",
+    ),
+    pytest.param(
+        "지적 대화를 위한 넓고 얕은 지식 1 - 현실 편 : 역사 / 경제 / 정치 / 사회 / 윤리",
+        "웨일북",
+        "고대 이후부터 현대까지 우리에게 좀 더 가까운 시간의 지식들을 다룬 책이다. 현실 세계를 "
+        "지배자와 피지배자로 구분해 어렵고 복잡한 지식들을 하나의 단순한 구조로 재편한다.",
+        c.HUMANITIES,
+        id="jidaenoelt",
+    ),
+    pytest.param(
+        "읽기만 하면 내 것이 되는 1페이지 철학 365",
+        "비에이블",
+        "그동안 잘 알고는 싶지만 어렵게 느껴졌던 철학도 날마다 1페이지씩 365개의 주요 철학 "
+        "지식을 한 권으로 읽다 보면 좀 더 쉽고 재미있게 배울 수 있다.",
+        c.HUMANITIES,
+        id="philosophy-365",
+    ),
+    pytest.param(
+        "아르미안의 네 딸들 레트로판 1~20 세트 - 전20권 - RETRO PAN",
+        "거북이북스",
+        "전설의 명작, 시대의 걸작! 그 시절 우리가 사랑했던 순정, 〈아르미안의 네 딸들〉을 35년 "
+        "세월을 거슬러 복원한다.",
+        c.COMICS,
+        id="armian-retro-pan",
+    ),
+    pytest.param(
+        "그런 사람 또 없습니다 - 원태연 필사시집",
+        "북로그컴퍼니",
+        "원태연 시인이 18년 만에 쓴 신작 시와 그의 대표 시를 묶은 필사시집이다.",
+        c.POEM_ESSAY,
+        id="poetry-copybook",
+    ),
+]
+
+
+@pytest.mark.parametrize(("title", "publisher", "description", "expected"), E2E_MISLABELLED)
+def test_e2e_books_labelled_novel_are_recategorized(title, publisher, description, expected):
+    assert c.categorize(title, publisher, current=c.NOVEL, description=description) == expected
+
+
+@pytest.mark.parametrize(("title", "publisher", "description", "expected"), E2E_MISLABELLED)
+def test_categorize_is_a_fixpoint(title, publisher, description, expected):
+    """Feeding the result back as ``current`` changes nothing (recategorize_books relies on it)."""
+    first = c.categorize(title, publisher, current=c.NOVEL, description=description)
+    assert c.categorize(title, publisher, current=first, description=description) == first
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "expected"),
+    [
+        # decisive: poetry collection (title marker / series label in the description)
+        ("윤동주 시집", "", c.POEM_ESSAY),
+        ("도움받는 기분", "문학과지성 시인선 552권. 백은선의 세번째 시집.", c.POEM_ESSAY),
+        ("나는 천사에게 말을 배웠지", "2021년 '창비시선'의 문을 여는 첫번째 시집", c.POEM_ESSAY),
+        # a novelist's first novel that mentions the earlier poetry collection stays fiction
+        ("어떤 장편", "첫 시집 이후 10년 만에 내놓은 첫 장편소설.", c.NOVEL),
+        # title keywords (every distinct word counts)
+        ("마흔에 읽는 쇼펜하우어 - 마음의 위기를 다스리는 철학 수업", "", c.HUMANITIES),
+        ("김상욱의 양자 공부 - 완전히 새로운 현대 물리학 입문", "", c.SCIENCE_IT),
+        ("주식투자 절대 원칙", "", c.ECONOMY),
+        ("어른의 대화법 - 상처받지 않고 상처 주지 않는 소통의 기술", "", c.SELF_HELP),
+        ("만화로 보는 일리아스 - 트로이의 노래", "", c.COMICS),
+        ("묘사하는 마음 - 김혜리 영화 산문집", "", c.POEM_ESSAY),
+        ("디즈니 겨울왕국 2 아트북", "", c.HUMANITIES),  # Aladin 예술/대중문화
+        # description scoring
+        (
+            "당신이 옳다",
+            "정혜신의 적정심리학. 심리학과 정신분석, 트라우마 치유에 관한 책.",
+            c.HUMANITIES,
+        ),
+        ("나는 자주 죽고 싶었고", "심리학자가 쓴 첫 에세이. 산문집.", c.POEM_ESSAY),
+    ],
+)
+def test_low_trust_rules(title, description, expected):
+    assert c.categorize(title, "아무출판사", current=c.NOVEL, description=description) == expected
+
+
+@pytest.mark.parametrize(
+    ("title", "description"),
+    [
+        ("밝은 밤", "작가 최은영의 첫 장편소설."),
+        ("잘못된 장소 잘못된 시간", "이야기는 10월 말의 어느 날 밤 시작된다."),  # nothing fires
+        ("나일 강의 죽음 - 애거서 크리스티 재단 공식 완역본", ""),  # "강의" is not "lecture"
+        ("백만장자를 위한 공짜 음식 1", "코리안 디아스포라 삼부작의 첫 번째 소설."),  # not 장자
+        ("달콤한 복수 주식회사", ""),  # 주식회사 is not 주식
+        ("요리코를 위해", ""),
+        ("사랑의 역사", "니콜 크라우스의 장편소설. 역사와 사랑에 관한 이야기."),
+        ("레슨 인 케미스트리 1", "여성 과학자가 거의 없던 시대를 배경으로 한 이 소설은"),
+        ("로기완을 만났다", "대산문학상, 이효석문학상 등 주요 문학상을 거머쥔 작가"),
+        ("청과 부동명왕", "심한 시집살이에 소처럼 부려먹히다 도망친 여자."),
+        ("도시와 그 불확실한 벽", "고교생 에세이 대회에서 만나 서로 좋아하게 된 그들은"),
+        ("이상한 변호사 우영우 1 - 문지원 대본집", "드라마 대본집이다."),
+        ("흔해빠진 직업으로 세계최강 10 - L Novel", ""),
+    ],
+)
+def test_fiction_stays_novel(title, description):
+    assert c.categorize(title, "아무출판사", current=c.NOVEL, description=description) == c.NOVEL
+
+
+def test_publisher_table_is_a_topic_signal():
+    assert c.categorize("욕망의 진화", "사이언스북스", current=c.NOVEL) == c.SCIENCE_IT
+    # ... but fiction evidence still wins
+    assert (
+        c.categorize("어떤 SF", "사이언스북스", current=c.NOVEL, description="SF 장편소설")
+        == c.NOVEL
+    )
+
+
+@pytest.mark.parametrize("current", [c.HUMANITIES, c.ECONOMY, c.KIDS, c.POEM_ESSAY, c.ETC])
+def test_trusted_labels_are_kept(current):
+    """Only the low-trust 소설 label is re-examined; descriptions never move other labels."""
+    description = "칼 세이건의 우주 과학 교양서. 철학자의 시집."
+    assert c.categorize("코스모스", "사이언스북스", current=current, description=description) == (
+        current
+    )
+
+
+def test_missing_label_uses_fallback_rules():
+    assert c.categorize("어떤 책", "출판사", current=None, description="장편소설") == c.NOVEL
+    assert c.categorize("철학 수업", "출판사", current=None) == c.HUMANITIES
+    assert c.categorize("어떤 책", "출판사", current=None) == c.ETC
+
+
+ALADIN_PATHS = [
+    ("국내도서>소설/시/희곡>한국소설>2000년대 한국소설", c.NOVEL),
+    ("국내도서>소설/시/희곡>한국시", c.POEM_ESSAY),
+    ("국내도서>과학>천문학>천문학 일반", c.SCIENCE_IT),
+    ("국내도서>인문학>철학 일반", c.HUMANITIES),
+    ("국내도서>요리/살림", c.ETC),
+]
+
+
+@pytest.mark.parametrize(("path", "expected"), ALADIN_PATHS)
+@pytest.mark.parametrize(("title", "publisher", "description", "_"), E2E_MISLABELLED)
+def test_aladin_path_books_unaffected_by_fallback_rules(
+    path, expected, title, publisher, description, _
+):
+    """A real Aladin path wins over every fallback signal (title, publisher, description)."""
+    if c.is_comic(title, publisher) or c.is_exam(title, publisher):
+        pytest.skip("comic/exam overrides apply to path books too (unchanged behaviour)")
+    for current in (c.NOVEL, c.ECONOMY, None):
+        got = c.categorize(
+            title, publisher, current=current, aladin_category=path, description=description
+        )
+        assert got == expected
+        assert got == c.categorize(title, publisher, current=current, aladin_category=path)
+
+
+def test_topic_scores_explain_a_decision():
+    scores = c.topic_scores(
+        "지적 대화를 위한 넓고 얕은 지식 1 - 현실 편 : 역사 / 경제 / 정치 / 사회 / 윤리"
+    )
+    assert scores[c.HUMANITIES] > scores[c.ECONOMY] > 0
+    assert scores[c.NOVEL] == 0

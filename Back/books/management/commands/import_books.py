@@ -166,6 +166,7 @@ class Command(BaseCommand):
                 continue
 
             publisher = clean_text(_field(fields, "publisher", default=""), 100)
+            description = clean_text(_field(fields, "description", default=""))
             source_name = source_category_names.get(_field(fields, "category")) or ETC
             if recategorize:
                 target_name = categorize(
@@ -173,6 +174,7 @@ class Command(BaseCommand):
                     publisher,
                     current=source_name,
                     aladin_category=_field(fields, "aladin_category", "categoryName"),
+                    description=description,
                 )
             else:
                 target_name = source_name
@@ -192,7 +194,7 @@ class Command(BaseCommand):
                 subtitle=clean_text(_field(fields, "subTitle", "subtitle", default=""), 300),
                 author=clean_text(_field(fields, "author", default=""), 300),
                 publisher=publisher,
-                description=clean_text(_field(fields, "description", default="")),
+                description=description,
                 cover=upscale_cover(_field(fields, "cover", default="")),
                 pubdate=parse_pubdate(_field(fields, "pubdate", "pubDate")),
                 customer_review_rank=clamp_review_rank(

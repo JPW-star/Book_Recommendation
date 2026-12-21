@@ -1,119 +1,200 @@
-import os
-import json
-from openai import OpenAI
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+"""AI recommendation endpoints (spec §4.8) and ``GET /books/{id}/similar/``.
+
+Views only validate, call a service and serialize; the pipeline lives in ``services``.
+"""
+
+import logging
+
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
+from django.utils.cache import patch_cache_control
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import generics, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import status
-from books.models import Book
-from books.serializers import BookListSerializer
-from django.db.models import Q
+from rest_framework.settings import api_settings
+from rest_framework.views import APIView
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def recommend_books(request):
-    # 유저 선택 데이터 추출
-    genre = request.data.get('genre')
-    mood = request.data.get('mood')
-    difficulty = request.data.get('difficulty')
-    extra_request = request.data.get('extra_request', '')
-    
-    if not all([genre, mood, difficulty]):
+from books.models import Book, Category
+from books.serializers import BookListSerializer, CategoryOutSerializer
+from core.permissions import IsStaff
+from core.throttles import AIRateThrottle
+
+from . import conf
+from .errors import AIError
+from .retrieval.vector_store import get_vector_store
+from .serializers import (
+    FeedbackRequestSerializer,
+    OptionOutSerializer,
+    RecItemSerializer,
+    RecommendationHealthSerializer,
+    RecommendationHistorySerializer,
+    RecommendationOptionsSerializer,
+    RecommendationOutSerializer,
+    RecommendRequestSerializer,
+)
+from .services.for_you import for_you
+from .services.history import build_history, history_queryset, submit_feedback
+from .services.items import load_books_in_order, rec_items
+from .services.recommend import recommend
+from .services.similar import similar_book_ids
+
+logger = logging.getLogger(__name__)
+
+_VALIDATION = OpenApiResponse(description="validation_error")
+_NOT_FOUND = OpenApiResponse(description="not_found")
+
+
+def _options(options) -> list[dict]:
+    return OptionOutSerializer(
+        [{"value": option.value, "label": option.label} for option in options], many=True
+    ).data
+
+
+@extend_schema(
+    tags=["recommendations"],
+    summary="AI 추천 선택지",
+    responses={200: RecommendationOptionsSerializer},
+)
+class RecommendationOptionsView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        categories = Category.objects.annotate(book_count=Count("books")).order_by("order", "id")
         return Response(
-            {"error": "필수 입력 항목(genre, mood, difficulty)이 누락되었습니다."}, 
-            status=status.HTTP_400_BAD_REQUEST
+            {
+                "categories": CategoryOutSerializer(categories, many=True).data,
+                "moods": _options(conf.MOODS),
+                "difficulties": _options(conf.DIFFICULTIES),
+            }
         )
-    
-    # API 키 확인 (환경변수에서 직접 읽기)
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not api_key:
-        return Response({"error": "API Key가 설정되지 않았습니다."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
-    # 1. DB에서 해당 장르의 도서 리스트 추출 (Context 후보군)
-    candidate_books = list(Book.objects.filter(category__name=genre).order_by('-customerReviewRank'))
-    candidate_titles = [book.title for book in candidate_books]
-    
-    if not candidate_titles:
-        return Response({"error": "해당 장르의 도서 데이터가 부족합니다."}, status=status.HTTP_404_NOT_FOUND)
 
-    print(f"\n[AI Recommendation] 요청 수신 (장르: {genre}, 분위기: {mood})") 
-    
-    client = OpenAI(
-        api_key=api_key,
-        base_url="https://gms.ssafy.io/gmsapi/api.openai.com/v1"
+
+class RecommendView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, AIRateThrottle]
+
+    @extend_schema(
+        tags=["recommendations"],
+        summary="AI 도서 추천 (3권)",
+        description=(
+            "AI가 실패하면(키 없음, 벡터 DB 없음, 시간 초과, 응답 오류) 인기 도서로 채우고 "
+            "source를 FALLBACK으로 돌려준다. fallback_reason: AI면 null, not_configured(다시 "
+            "시도해도 소용없음), unavailable(다시 시도하면 될 수 있음), no_candidates(제외 후 "
+            "후보 없음), partial(AI가 1~2권만 골라 나머지를 인기 도서로 채움). throttle scope `ai`."
+        ),
+        request=RecommendRequestSerializer,
+        responses={200: RecommendationOutSerializer, 400: _VALIDATION},
     )
-    
-    # 2. 프롬프트 조립 (Context Injection)
-    system_prompt = f"""
-    너는 도서 추천 전문가야. 
-    반드시 아래 제공된 [도서 목록] 내에 있는 책 중에서만 추천을 해야 해. 목록에 없는 책은 절대 추천하지 마.
-    응답은 반드시 JSON 형식이어야 해.
-    
-    [도서 목록]
-    {", ".join(candidate_titles)}
-    
-    응답 형식: {{"recommendations": [{{"title": "정확한 책 제목", "reason": "추천 이유"}}]}}
-    """
-    
-    user_prompt = f"장르: {genre}, 분위기: {mood}, 난이도: {difficulty}. "
-    if extra_request:
-        user_prompt += f"추가 요청: {extra_request}"
-    user_prompt += " 이 조건에 가장 잘 맞는 도서 3권을 추천해줘."
-    
-    try:
-        print("[AI Recommendation] SSAFY GMS 서버로 AI 호출을 시작합니다...")
-        
-        response = client.chat.completions.create(
-            model="gpt-5-nano",
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
-            response_format={ "type": "json_object" },
-            timeout=45.0  # GMS 특성상 여유 있게 45초 설정
+    def post(self, request):
+        serializer = RecommendRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result = recommend(request.user, serializer.to_params())
+        data = {
+            "id": result.log.pk,
+            "source": result.log.source,
+            "fallback_reason": result.fallback_reason,
+            "items": result.items,
+        }
+        return Response(RecommendationOutSerializer(data, context={"request": request}).data)
+
+
+@extend_schema(
+    tags=["recommendations"],
+    summary="내 추천 기록",
+    responses={200: RecommendationHistorySerializer(many=True)},
+)
+class RecommendationHistoryView(generics.ListAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = RecommendationHistorySerializer
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return history_queryset(None).none()
+        return history_queryset(self.request.user)
+
+    def list(self, request, *args, **kwargs):
+        page = self.paginate_queryset(self.get_queryset())
+        entries = build_history(page, request.user)
+        serializer = self.get_serializer(entries, many=True)
+        return self.get_paginated_response(serializer.data)
+
+
+class RecommendationFeedbackView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["recommendations"],
+        summary="추천 피드백 (upsert)",
+        request=FeedbackRequestSerializer,
+        responses={204: None, 400: _VALIDATION, 404: _NOT_FOUND},
+    )
+    def post(self, request, pk: int):
+        serializer = FeedbackRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        submit_feedback(
+            request.user,
+            log_id=pk,
+            book_id=serializer.validated_data["book_id"],
+            value=serializer.validated_data["value"],
         )
-        
-        print("[AI Recommendation] AI로부터 응답 수신 완료!")
-        
-        ai_data = json.loads(response.choices[0].message.content)
-        recommendations = ai_data.get('recommendations', [])
-        
-        final_results = []
-        added_book_ids = set()
-        
-        # 메모리 상에서 매칭
-        for item in recommendations:
-            ai_title = item.get('title', '').strip()
-            ai_reason = item.get('reason', '')
-            
-            if not ai_title: continue
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
-            matched_book = None
-            for book in candidate_books:
-                if ai_title in book.title or book.title in ai_title:
-                    matched_book = book
-                    break
-            
-            if matched_book and matched_book.id not in added_book_ids:
-                serializer = BookListSerializer(matched_book)
-                book_data = serializer.data
-                book_data['recommend_reason'] = ai_reason
-                final_results.append(book_data)
-                added_book_ids.add(matched_book.id)
 
-        # Fallback
-        if not final_results:
-            print("[AI Recommendation] 매칭된 도서가 없어 Fallback 로직을 실행합니다.")
-            fallback_books = candidate_books[:3]
-            for b in fallback_books:
-                serializer = BookListSerializer(b)
-                book_data = serializer.data
-                book_data['recommend_reason'] = "AI가 추천한 도서를 찾을 수 없어, 해당 장르의 인기 도서를 추천해 드립니다."
-                final_results.append(book_data)
-                
-        print(f"[AI Recommendation] 최종 {len(final_results)}권의 추천 도서를 반환합니다.\n")
-        return Response(final_results)
-        
-    except Exception as e:
-        print(f"[AI Recommendation] 오류 발생: {str(e)}")
-        return Response({"error": f"AI 호출 중 오류가 발생했습니다: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+@extend_schema(
+    tags=["recommendations"],
+    summary="나를 위한 추천 (최대 12권, LLM 미사용)",
+    responses={200: RecItemSerializer(many=True)},
+)
+class ForYouView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        items = rec_items(for_you(request.user))
+        return Response(RecItemSerializer(items, many=True, context={"request": request}).data)
+
+
+@extend_schema(
+    tags=["recommendations"],
+    summary="AI 추천 상태 (관리자)",
+    responses={200: RecommendationHealthSerializer},
+)
+class RecommendationHealthView(APIView):
+    permission_classes = [IsStaff]
+
+    def get(self, request):
+        store = get_vector_store()
+        vector_count, collection_model = 0, None
+        try:
+            info = store.info()
+            vector_count, collection_model = info.count, info.embedding_model
+        except AIError as exc:
+            logger.warning("vector store unavailable for health check: %s", exc.reason)
+        configured = conf.embedding_model()
+        data = {
+            "vector_count": vector_count,
+            "book_count": Book.objects.count(),
+            "embedding_model": collection_model,
+            "api_configured": conf.api_configured(),
+            "collection": store.name,
+            "configured_embedding_model": configured,
+            "chat_model": conf.chat_model(),
+            "model_mismatch": bool(collection_model) and collection_model != configured,
+        }
+        return Response(RecommendationHealthSerializer(data).data)
+
+
+@extend_schema(
+    tags=["books"],
+    summary="비슷한 책 (최대 8권)",
+    responses={200: BookListSerializer(many=True), 404: _NOT_FOUND},
+)
+class SimilarBooksView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk: int):
+        book = get_object_or_404(Book.objects.only("id", "title", "category_id"), pk=pk)
+        books = load_books_in_order(similar_book_ids(book))
+        response = Response(BookListSerializer(books, many=True, context={"request": request}).data)
+        patch_cache_control(response, public=True, max_age=conf.SIMILAR_HTTP_MAX_AGE)
+        return response

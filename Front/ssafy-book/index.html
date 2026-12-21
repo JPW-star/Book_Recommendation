@@ -1,12 +1,33 @@
-<!DOCTYPE html>
-<html lang="">
+<!doctype html>
+<html lang="ko">
   <head>
-    <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vite App</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Book the Garden</title>
+    <meta
+      name="description"
+      content="Book the Garden — 책을 기록하고, 서재를 가꾸고, AI 추천과 독서 커뮤니티로 취향을 넓히는 독서 정원"
+    />
+    <meta name="theme-color" content="#fdfcf8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <!-- Fonts: Pretendard (본문) + Noto Serif KR (제목 포인트) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+      crossorigin
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&display=swap"
+    />
+    <!-- Google Identity Services 스크립트는 useGoogleSignIn이 필요할 때 동적으로 로드한다. -->
   </head>
   <body>
+    <noscript>Book the Garden을 이용하려면 JavaScript를 켜 주세요.</noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

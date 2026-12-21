@@ -1,0 +1,55 @@
+[project]
+name = "book-garden-backend"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["venv", ".venv", "staticfiles", "vector_storage", "*.md"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "DJ",   # flake8-django
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "PIE",  # flake8-pie
+    "RUF",  # ruff-specific
+    "T20",  # no print()
+    "PT",   # pytest style
+    "LOG",  # logging
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Korean text uses full-width / ambiguous-looking characters
+    "RUF012",                      # mutable class attrs (DRF/Django Meta lists are idiomatic)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/*.py" = ["E501", "RUF", "DJ"]
+"**/tests/**" = ["DJ008"]
+
+[tool.ruff.lint.isort]
+known-first-party = [
+    "accounts", "books", "config", "core", "gamification",
+    "moderation", "notifications", "recommendations", "threads",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+testpaths = ["."]
+norecursedirs = ["venv", ".venv", "node_modules", "staticfiles", "vector_storage", ".*"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["venv/*", "*/migrations/*", "*/tests/*", "conftest.py", "manage.py", "config/*sgi.py"]

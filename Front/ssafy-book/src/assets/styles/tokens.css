@@ -1,0 +1,125 @@
+/*
+ * Design tokens — Book the Garden (명세 §6.4)
+ * 컴포넌트 CSS에서는 hex 값을 직접 쓰지 않고 이 변수만 사용한다.
+ * 브레이크포인트(미디어쿼리에서는 변수를 쓸 수 없음): 480 / 768 / 1024 / 1200px
+ * 텍스트 색으로 --garden-400 이하(더 연한 색)는 쓰지 않는다(WCAG AA).
+ */
+:root {
+  /* ---------- Palette ---------- */
+  --garden-50: #f0f5f1;
+  --garden-100: #dce8df;
+  --garden-200: #b8d1be;
+  --garden-300: #8fb89a;
+  --garden-400: #6a9d78;
+  --garden-500: #4a7c5a;
+  --garden-600: #3d6a4b;
+  --garden-700: #2f4f3a;
+  --garden-800: #243d2d;
+  --garden-900: #1a2c21;
+
+  --warm-50: #fdfcf8;
+  --warm-100: #f9f6ef;
+  --warm-200: #f3ede0;
+  --warm-300: #e8dcc6;
+  --warm-400: #d4c4a8;
+  --warm-500: #bfa882;
+
+  /* ---------- Semantic ---------- */
+  --text-strong: var(--garden-900);
+  --text: var(--garden-700);
+  --text-muted: var(--garden-600);
+  --text-inverse: #fff;
+
+  --surface: #fff;
+  --surface-muted: var(--warm-50);
+  --border: var(--warm-300);
+
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --gold: #f59e0b;
+  --gold-soft: #fef3c7;
+  --info: #2563eb;
+
+  /* ---------- Typography ---------- */
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif;
+  --font-serif: 'Noto Serif KR', serif;
+
+  --fs-12: 0.75rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
+  --fs-40: 2.5rem;
+
+  /* ---------- Spacing ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* ---------- Radius ---------- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* ---------- Elevation ---------- */
+  --shadow-xs: 0 2px 8px rgba(47, 79, 58, 0.06);
+  --shadow-sm: 0 4px 12px rgba(47, 79, 58, 0.08);
+  --shadow-md: 0 8px 24px rgba(47, 79, 58, 0.1);
+  --shadow-lg: 0 20px 48px rgba(47, 79, 58, 0.14);
+  --focus-ring: 0 0 0 3px rgba(74, 124, 90, 0.45);
+
+  /* ---------- Layout / Motion / Layers ---------- */
+  --header-h: 72px;
+  --container: 1200px;
+  --ease: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --dur-fast: 0.2s;
+  --dur: 0.3s;
+
+  --z-header: 100;
+  --z-dropdown: 200;
+  --z-modal: 1000;
+  --z-toast: 1100;
+
+  /* ======================================================================
+   * Extensions (명세 §6.4 "확장 토큰") — 위 팔레트에서 파생했거나
+   * 흰 배경 대비 4.5:1 이상을 확인한 값만 둔다.
+   * ==================================================================== */
+
+  /* 폼 컨트롤 테두리: 흰 배경 대비 3:1 이상 (WCAG 1.4.11) */
+  --border-strong: var(--garden-400);
+  --success: var(--garden-600);
+  --success-soft: var(--garden-50);
+  --info-soft: #eff6ff;
+  --warning-text: #92400e; /* --gold 배경/보더와 함께 쓰는 글자색 */
+  --danger-strong: #b91c1c;
+  --overlay: rgba(26, 44, 33, 0.48);
+  --header-bg: rgba(253, 252, 248, 0.88);
+
+  /* 랭크 색 (R1 씨앗 → R5 꽃). 모두 흰 배경 대비 4.5:1 이상 */
+  --rank-r1: #8b5e34;
+  --rank-r2: #4d7c0f;
+  --rank-r3: var(--garden-600);
+  --rank-r4: #be185d;
+  --rank-r5: #c2410c;
+
+  /* UserAvatar 배경 팔레트 (흰 글자 대비 4.5:1 이상) */
+  --avatar-1: var(--garden-500);
+  --avatar-2: var(--garden-700);
+  --avatar-3: var(--rank-r1);
+  --avatar-4: var(--rank-r4);
+  --avatar-5: var(--info);
+  --avatar-6: var(--rank-r5);
+  --avatar-7: var(--garden-800);
+  --avatar-8: var(--rank-r2);
+}

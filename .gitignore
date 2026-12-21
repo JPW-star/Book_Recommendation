@@ -18,6 +18,7 @@ db.sqlite3-journal
 media/
 staticfiles/
 vector_storage/
+.pytest_vector_storage/
 *.log
 
 # ---------- Node / Vite ----------

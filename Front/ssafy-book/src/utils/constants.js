@@ -80,33 +80,36 @@ export const THREAD_ORDERING = Object.freeze([
 
 /**
  * AI 추천 옵션 폴백. 정식 값은 GET /recommendations/options/ 응답을 쓴다.
- * 그 요청이 실패했을 때만 화면 표시용으로 쓴다.
+ * 그 요청이 실패했을 때만 화면 표시용으로 쓴다. value는 백엔드가 검증하는 고정 코드(spec §4.8).
  */
 export const MOODS = Object.freeze(
   [
-    '잔잔한',
-    '따뜻한',
-    '힐링되는',
-    '유쾌한',
-    '우울한',
-    '현실적인',
-    '고독한',
-    '비극적인',
-    '강렬한',
-    '긴장감 있는',
-    '몰입되는',
-    '어두운',
-    '몽환적인',
-    '철학적인',
-    '사색적인',
-    '로맨틱한',
-  ].map((label) => ({ value: label, label })),
+    ['calm', '잔잔한'],
+    ['warm', '따뜻한'],
+    ['healing', '힐링되는'],
+    ['cheerful', '유쾌한'],
+    ['melancholy', '우울한'],
+    ['realistic', '현실적인'],
+    ['solitary', '고독한'],
+    ['tragic', '비극적인'],
+    ['intense', '강렬한'],
+    ['suspense', '긴장감 있는'],
+    ['immersive', '몰입되는'],
+    ['dark', '어두운'],
+    ['dreamy', '몽환적인'],
+    ['philosophical', '철학적인'],
+    ['reflective', '사색적인'],
+    ['romantic', '로맨틱한'],
+  ].map(([value, label]) => ({ value, label })),
 )
 export const DIFFICULTIES = Object.freeze(
-  ['가볍게 읽기', '편하게 읽기', '일반 독서', '집중 독서', '도전 독서'].map((label) => ({
-    value: label,
-    label,
-  })),
+  [
+    ['light', '가볍게 읽기'],
+    ['easy', '편하게 읽기'],
+    ['normal', '일반 독서'],
+    ['focused', '집중 독서'],
+    ['challenging', '도전 독서'],
+  ].map(([value, label]) => ({ value, label })),
 )
 
 /** 입력 길이 제한 (백엔드 검증과 같다) */

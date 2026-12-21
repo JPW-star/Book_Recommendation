@@ -330,12 +330,16 @@ wave 2 구현 노트(threads):
 ### 4.8 추천 `/recommendations/`
 | Method | Path | 권한 | 비고 |
 |---|---|---|---|
-| GET | /recommendations/options/ | 🔓 | `{categories: [CategoryOut], moods: [{value, label}], difficulties: [{value, label}]}` |
-| POST | /recommendations/ | 🔐 throttle ai | {category: id, mood, difficulty, extra_request?(≤300자)} → `{id, source: "AI"\|"FALLBACK", items: [RecItem](3개)}` |
-| GET | /recommendations/history/ | 🔐 📄 | `{id, params, source, items: [RecItem], created_at}` |
-| POST | /recommendations/{id}/feedback/ | 🔐 본인 로그 | {book_id, value: 1\|-1} → 204 |
-| GET | /recommendations/for-you/ | 🔐 | 최대 12개 `[RecItem]` (LLM 미사용. reason은 템플릿 문장) |
-| GET | /recommendations/health/ | 👑 | `{vector_count, book_count, embedding_model, api_configured}` |
+| GET | /recommendations/options/ | 🔓 | `{categories: [CategoryOut], moods: [{value, label}], difficulties: [{value, label}]}`. value는 고정 영문 코드, label은 한국어 |
+| POST | /recommendations/ | 🔐 throttle ai | {category: id\|null, mood, difficulty, extra_request?(≤300자)} → 200 `{id, source: "AI"\|"FALLBACK", items: [RecItem](3개)}`. category를 생략하거나 null이면 전체 분야 |
+| GET | /recommendations/history/ | 🔐 📄 | `{id, params: {category, category_name, mood, difficulty, extra_request}, source, items: [RecItem + feedback: 1\|-1\|null], created_at}` |
+| POST | /recommendations/{id}/feedback/ | 🔐 본인 로그 | {book_id, value: 1\|-1} → 204. (log, book, user) 기준 **upsert**라 👍→👎 전환도 204. 남의 로그·없는 로그 404, 로그에 없는 책 400 |
+| GET | /recommendations/for-you/ | 🔐 | 최대 12개 `[RecItem]` **일반 배열(페이지네이션 없음)** (LLM 미사용. reason은 템플릿 문장) |
+| GET | /recommendations/health/ | 👑 | `{vector_count, book_count, embedding_model, api_configured}` + `{collection, configured_embedding_model, chat_model, model_mismatch}` |
+
+옵션 코드(값은 바뀌지 않는다):
+- mood: calm 잔잔한, warm 따뜻한, healing 힐링되는, cheerful 유쾌한, melancholy 우울한, realistic 현실적인, solitary 고독한, tragic 비극적인, intense 강렬한, suspense 긴장감 있는, immersive 몰입되는, dark 어두운, dreamy 몽환적인, philosophical 철학적인, reflective 사색적인, romantic 로맨틱한
+- difficulty: light 가볍게 읽기, easy 편하게 읽기, normal 일반 독서, focused 집중 독서, challenging 도전 독서
 
 추천 파이프라인:
 1. 입력을 검증한다. mood와 difficulty는 choices이고 extra_request는 300자 이하다.
@@ -350,6 +354,12 @@ wave 2 구현 노트(threads):
 - for-you의 사용자 취향 벡터는 READ·별점 4점 이상 책(가중치 2), READING·WISH 책(가중치 1), 작성한 스레드의 책 임베딩을 가중 평균해서 만든다. 데이터가 없으면 favorite_categories 인기순을 쓴다.
 - OpenAI와 Chroma 클라이언트는 프로세스 싱글턴으로 둔다. 테스트에서는 `recommendations.clients`를 가짜(fake)로 교체한다.
 
+wave 2 구현 노트(recommendations):
+- 후보 정리는 서재 책뿐 아니라 **내가 스레드를 쓴 책, 👎 피드백한 책, 그 책들의 다른 판본**도 뺀다. 임베딩 모델이 컬렉션 메타데이터와 다를 때도 폴백한다(LLM·임베딩 호출 없음). 폴백이 카테고리에서 3권을 못 채우면 전체 인기순으로 넓힌다.
+- for-you 가중치: READ 또는 별점 4점 이상 2, READING·WISH·내 스레드·👍 피드백 1, 별점 1~2점은 취향 신호에서 제외. 결과마다 가장 가까운 씨앗 책 제목으로 이유를 만든다. 벡터가 없으면 내가 자주 담은 카테고리 → favorite_categories → 전체 인기순으로 채운다. 캐시 10분, 키에 서재·스레드·피드백·관심 장르 서명이 들어가서 바뀌면 바로 갱신된다.
+- similar는 API 키 없이 저장된 임베딩만 쓴다. 응답에 `Cache-Control: public, max-age=300`, 서버 캐시 1시간(폴백 결과는 10분).
+- 사용자 입력과 도서 텍스트는 프롬프트의 `<request>`·`<reader>`·`<candidates>` 블록 안에 JSON으로만 들어가고 `<`·`>`는 이스케이프한다. 확장 질의는 짧은 타임아웃(최대 10초)과 재시도 0회로 호출하고, 실패해도 템플릿 질의로 계속한다.
+
 ## 5. 데이터 커맨드
 - `manage.py import_books fixtures/master_data.json [--featured 99,3892,777]`가 원본 JSON(books.category, books.book)을 읽어 하는 일:
   - HTML 엔티티를 풀고 공백을 정리한다.
@@ -363,8 +373,8 @@ wave 2 구현 노트(threads):
 - `manage.py seed_demo`: 데모 사용자 5명(비밀번호 `demo1234!`), 스레드, 댓글, 서재, 팔로우, 신고 1건, staff 계정 `admin/admin1234!`를 만든다. dev 전용이다.
 - `manage.py fetch_aladin [--query-type Bestseller|BlogBest|ItemNewSpecial ...] [--months YYYY-MM:YYYY-MM] [--pages N] [--output fixtures/aladin_raw.json]`: `settings.ALADIN_TTB_KEY`로 알라딘 API를 호출해 import_books 입력 형식(알라딘 분류 경로 `aladin_category` 포함)으로 저장한다. 키는 출력·에러 메시지에서 가린다.
 - 카테고리 slug: novel, poem-essay, economy-business, self-help, humanities, science-it, kids-teens, comics, exam, etc (order 1~10).
-- `manage.py embed_books [--rebuild]`: (wave 2에서 새로 구현, 기존 커맨드는 삭제됨) 컬렉션 메타데이터에 모델명을 저장하고, 내용 해시로 증분 갱신하며, 삭제된 책을 정리한다.
-- `manage.py vector_health`
+- `manage.py embed_books [--rebuild] [--batch-size 100] [--dry-run]`: 컬렉션 메타데이터에 모델명·차원을 저장하고(다른 모델이면 `--rebuild` 없이는 거부), 내용 해시로 증분 갱신하며, 삭제된 책을 정리한다. 실패한 배치는 요약하고 다음 실행 때 이어서 한다(인증 오류나 3회 연속 실패면 중단). 키는 출력하지 않는다. Chroma 로컬 모드는 단일 프로세스용이므로 API 서버를 끈 상태에서 돌리거나 끝난 뒤 재시작한다.
+- `manage.py vector_health [--strict]`: 벡터 수, 모델 일치 여부, 벡터 없는 책·내용이 바뀐 책·고아 벡터를 보여 준다(API 호출 없음).
 
 ## 6. 프론트엔드 구조
 

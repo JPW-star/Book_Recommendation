@@ -1,350 +1,234 @@
-# 📘 Book Community Backend
+# 백엔드 가이드
 
-## 1. API 명세서 (API Endpoints)
-| 구분 | 기능 | Method | URL | 권한 |
-| :--- | :--- | :--- | :--- | :--- |
-| **계정** | 회원가입 | `POST` | `/dj-rest-auth/registration/` | 누구나 |
-| | 로그인 | `POST` | `/dj-rest-auth/login/` | 누구나 |
-| | 로그아웃 | `POST` | `/dj-rest-auth/logout/` | 로그인 필수 |
-| | 프로필 조회 | `GET` | `/api/v1/accounts/profile/<username>/` | 누구나 |
-| | 팔로우/언팔 | `POST` | `/api/v1/accounts/<user_pk>/follow/` | 로그인 필수 |
-| | 회원정보 수정/탈퇴 | `PUT/DELETE` | `/api/v1/accounts/update/` | 로그인 필수 |
-| | 현재 유저 정보 | `GET` | `/dj-rest-auth/user/` | 로그인 필수 |
-| | 비밀번호 변경 | `POST` | `/dj-rest-auth/password/change/` | 로그인 필수 |
-| | **알림 읽음 처리** | `POST` | `/api/v1/accounts/notifications/<pk>/read/` | 로그인 필수 |
-| | 도서 목록 | `GET` | `/api/v1/books/` | 누구나 |
-| | 도서 상세 | `GET` | `/api/v1/books/<book_pk>/` | 누구나 |
-| | 도서 좋아요 | `POST` | `/api/v1/books/<book_pk>/likes/` | 로그인 필수 |
-| | 카테고리 목록 | `GET` | `/api/v1/books/categories/` | 누구나 |
-| | **인기 도서 상위 5** | `GET` | `/api/v1/books/top/` | 누구나 |
-| | **추천 도서 3권** | `GET` | `/api/v1/books/featured/` | 누구나 |
-| **커뮤니티** | 게시글 목록 | `GET` | `/api/v1/threads/` | 누구나 |
-| | 게시글 상세 | `GET` | `/api/v1/threads/<thread_pk>/` | 누구나 |
-| | 게시글 작성 | `POST` | `/api/v1/threads/` | 로그인 필수 |
-| | 게시글 좋아요 | `POST` | `/api/v1/threads/<thread_pk>/likes/` | 로그인 필수 |
-| | 댓글 조회/작성 | `GET/POST` | `/api/v1/threads/<thread_pk>/comments/` | 조회:누구나, 작성:로그인 필수 |
-| | 댓글 삭제 | `DELETE` | `/api/v1/threads/comments/<comment_pk>/` | 작성자 한정 |
-| | **인기 게시글 상위 5** | `GET` | `/api/v1/threads/top/` | 누구나 |
-| | **내가 작성한 스레드** | `GET` | `/api/v1/threads/my/` | 로그인 필수 |
-| | **팔로잉 피드** | `GET` | `/api/v1/threads/following/` | 로그인 필수 |
-| **AI** | 맞춤 추천 | `POST` | `/api/v1/recommendations/` | 로그인 필수 |
+Django 5.2 LTS + Django REST Framework 3.16로 만든 API 서버입니다. 모든 엔드포인트는 `/api/v1/` 아래에 있고, 요청·응답 형태와 규칙의 기준은 [`docs/REFACTOR_SPEC.md`](../docs/REFACTOR_SPEC.md)입니다. 이 문서는 코드를 읽고 고치는 사람을 위한 안내입니다. 설치와 실행 순서는 [루트 README](../README.md#빠른-시작)를 보세요.
 
----
+| 구분 | 사용 기술 |
+|---|---|
+| 런타임 | Python 3.12, Django 5.2, DRF 3.16, SQLite |
+| 인증 | djangorestframework-simplejwt 5.5(토큰 블랙리스트 포함), google-auth(ID 토큰 검증) |
+| 문서 | drf-spectacular (dev에서만 Swagger UI) |
+| AI | openai 2.x, chromadb 1.3(로컬 영구 저장), pydantic 2(구조화 출력) |
+| 도구 | pytest, pytest-django, factory-boy, ruff, coverage |
 
-## 2. 로그인 및 보안 (Authentication & Security)
+의존성은 `requirements.in`에 직접 의존성만 적고, 고정된 전체 목록은 `requirements.txt`에 둡니다. 개발 도구는 `requirements-dev.txt`에 있습니다. 패키지를 추가할 때는 `requirements.in`을 고치고 깨끗한 venv에서 설치한 뒤 `requirements.txt`를 다시 만듭니다.
 
-### 인증 방식 (Token Authentication)
-- **Token 기반 인증**을 사용합니다.
-- 로그인 성공 시 서버로부터 `key`를 발급받습니다.
-- 이후 **로그인이 필요한 모든 API 요청 헤더**에 토큰을 포함해야 합니다.
+## 앱 구성
 
-**Request Header 예시:**
-```http
-Authorization: Token 9a8b7c6d5e4f3a2b1c0d...
-```
+| 앱 | 모델 | 책임 |
+|---|---|---|
+| `config` | | 설정 모듈, 루트 URL(`/api/v1/` 마운트), wsgi/asgi |
+| `core` | | 페이지네이션, 공통 에러 핸들러와 `ApiError`, 권한(`IsOwnerOrReadOnly`, `IsStaff`), 쓰로틀, id 필드(`IdField`, `IdRelatedField`), `SubqueryCount`, 테스트 팩토리 |
+| `accounts` | User, Follow | 가입·로그인·로그아웃·토큰 갱신, 구글 로그인, 비밀번호 변경, 내 정보·탈퇴, 공개 프로필, 팔로우, 랭킹, 사용자 통계 |
+| `books` | Category, Book, ShelfEntry | 도서 목록·검색·자동완성·상세, 인기·추천 도서, 서재와 별점, 데이터 커맨드(`import_books`, `seed_demo`, `fetch_aladin`, `recategorize_books`), 카테고리 분류 규칙(`categorize.py`) |
+| `threads` | Thread, ThreadLike, Comment | 스레드 CRUD, 좋아요, 댓글, 팔로잉 피드, 인기 스레드 |
+| `moderation` | Report | 신고 접수, 관리자 숨김·기각·숨김 해제 |
+| `gamification` | ReputationEvent, Attendance, Badge, UserBadge | 점수 원장, 랭크 계산, 배지 평가, 출석. 다른 앱이 부르는 `on_*` 훅 |
+| `notifications` | Notification | `notify()`, 알림 문장(`messages.py`), 목록·읽음 처리 |
+| `recommendations` | RecommendationLog, RecommendationFeedback | AI 추천 파이프라인, For You, 비슷한 책, 기록·피드백, 벡터 커맨드(`embed_books`, `vector_health`) |
 
-**보안 정책:**
-- 비밀번호는 PBKDF2 알고리즘으로 암호화되어 저장됩니다.
-- `DEBUG=False` (배포 모드) 시 HTTPS 및 설정된 도메인(`ALLOWED_HOSTS`)에서만 접근 가능합니다.
+`recommendations`는 안쪽이 다시 나뉩니다.
 
----
+| 경로 | 역할 |
+|---|---|
+| `clients/` | OpenAI 채팅(`llm.py`)·임베딩(`embeddings.py`) 클라이언트. 프로세스 싱글턴이고 테스트에서 `override_clients()`로 바꿔 끼운다 |
+| `retrieval/` | Chroma 벡터 저장소(`vector_store.py`), 임베딩 동기화(`indexing.py`), 후보 정리(`candidates.py`) |
+| `prompts/` | 질의 확장(`expansion.py`)과 선택(`curator.py`) 프롬프트. 각각 `PROMPT_VERSION`을 가진다 |
+| `services/` | `recommend.py`(파이프라인), `fallback.py`, `for_you.py`, `similar.py`, `history.py`, `context.py`(독자 정보) |
+| `conf.py`, `errors.py`, `schemas.py` | 설정 값, 폴백으로 이어지는 `AIError` 계층, LLM 구조화 출력 스키마 |
 
-## 3. 데이터 구조 (Data Models & Response)
+### 계층 규칙
 
-### 유저 (User) - `UserSerializer`
+- 뷰는 권한 확인, 입력 검증, 직렬화만 합니다.
+- 상태를 바꾸는 코드는 앱의 `services.py`에 둡니다. `transaction.atomic`으로 감싸고, 카운터는 `F()`로 갱신합니다.
+- 목록·상세 조회 쿼리는 `selectors.py`에 둡니다. 도서 통계는 `books.selectors.with_book_stats()`처럼 서브쿼리 annotate로 붙여서 목록 길이와 상관없이 쿼리 수가 일정해야 합니다.
+- 앱 사이 호출은 서비스 함수로만 합니다. Django 시그널은 쓰지 않습니다(명세 §3).
+- `print`를 쓰지 않고 `logging.getLogger(__name__)`을 씁니다(ruff `T20` 규칙으로 막혀 있습니다).
+
+## 설정 모듈
+
+| 모듈 | 쓰는 곳 | 특징 |
+|---|---|---|
+| `config.settings.base` | 공통 | `Back/.env`를 읽음(이미 설정된 환경 변수가 우선). DEBUG 꺼짐, JWT·쓰로틀·AI 설정 |
+| `config.settings.dev` | `manage.py` 기본값 | DEBUG 켜짐, 안전한 기본값(SECRET_KEY, ALLOWED_HOSTS, CORS), browsable API, Swagger(`/api/schema/swagger-ui/`) |
+| `config.settings.test` | pytest (`pyproject.toml`) | 인메모리 SQLite, MD5 해셔, 쓰로틀 사실상 해제, 외부 키 비움, 벡터 저장소 `.pytest_vector_storage` |
+| `config.settings.prod` | `wsgi.py`·`asgi.py` 기본값 | 필수 변수가 없으면 `ImproperlyConfigured`로 기동 실패. 보안 쿠키, SSL 리디렉트, HSTS, Swagger 닫힘 |
+
+`manage.py`는 실행 전에 `Back/.env`를 읽으므로 `.env`의 `DJANGO_SETTINGS_MODULE`이 적용됩니다. `wsgi.py`/`asgi.py`는 `.env`보다 먼저 설정 모듈을 정하므로 배포 환경에서는 프로세스 환경 변수로 지정하거나 기본값(prod)을 그대로 씁니다.
+
+## 환경 변수
+
+`.env.example`을 `.env`로 복사해서 씁니다. 빈 값은 설정하지 않은 것으로 취급합니다.
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | `config.settings.dev` (manage.py) | 설정 모듈 |
+| `DJANGO_SECRET_KEY` | dev는 개발용 고정값 | prod 필수 |
+| `DJANGO_ALLOWED_HOSTS` | dev: `localhost,127.0.0.1,[::1]` | 쉼표 구분. prod 필수 |
+| `CORS_ALLOWED_ORIGINS` | dev: `http://localhost:5173,http://127.0.0.1:5173` | 쉼표 구분. `CSRF_TRUSTED_ORIGINS`에도 같은 값이 들어감. prod 필수 |
+| `DJANGO_DB_PATH` | `Back/db.sqlite3` | SQLite 파일 경로 |
+| `DJANGO_LOG_LEVEL` | `INFO` | 루트 로거 레벨 |
+| `DJANGO_SECURE_SSL_REDIRECT` | `true` | prod에서만 사용 |
+| `DJANGO_SECURE_HSTS_SECONDS` | `0` | prod에서만 사용 |
+| `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `false` | prod에서만 사용 |
+| `DJANGO_NUM_PROXIES` | `0` | 앞단의 신뢰할 수 있는 리버스 프록시 수. 0이면 `REMOTE_ADDR`만 쓰고 `X-Forwarded-For`를 무시. nginx 한 대 뒤라면 1. 음수면 기동 실패 |
+| `OPENAI_API_KEY` | 없음 | 없으면 AI 추천이 폴백으로 동작 (`settings.AI_OPENAI_API_KEY`) |
+| `OPENAI_BASE_URL` | 없음 | SSAFY GMS 프록시 주소 등. 비우면 OpenAI 기본 주소 |
+| `AI_CHAT_MODEL` | `gpt-4o-mini` | 질의 확장·선택 모델 |
+| `AI_EMBEDDING_MODEL` | `text-embedding-3-small` | 바꾸면 `embed_books --rebuild` 필요 |
+| `AI_VECTOR_DIR` | `Back/vector_storage` | Chroma 저장 경로 |
+| `AI_COLLECTION` | `books_v2` | Chroma 컬렉션 이름 |
+| `AI_TIMEOUT` | `20` | OpenAI 호출 타임아웃(초). 질의 확장은 최대 10초 |
+| `AI_MAX_RETRIES` | `1` | OpenAI 재시도 횟수. 질의 확장은 0 |
+| `AI_CANDIDATES` | `20` | LLM에 넘기는 후보 수 |
+| `GOOGLE_CLIENT_ID` | 없음 | 없으면 구글 로그인 비활성(`/auth/config/`가 null, `/auth/google/`은 503) |
+| `ALADIN_TTB_KEY` | 없음 | `fetch_aladin` 전용 |
+
+## 관리 커맨드
+
+`Back/`에서 `python manage.py <커맨드> --help`로 전체 옵션을 볼 수 있습니다.
+
+| 커맨드 | 주요 옵션 | 하는 일 |
+|---|---|---|
+| `import_books [path]` | `path` 기본 `fixtures/master_data.json`, `--featured 99,3892,777`(원본 JSON의 pk, 빈 문자열이면 바꾸지 않음), `--batch-size 500`, `--keep-categories` | 원본 JSON을 정제(HTML 엔티티, 공백, 고해상도 표지)하고 카테고리를 재분류해 isbn13 기준으로 upsert. 굿즈는 건너뜀. 다시 실행해도 안전 |
+| `recategorize_books` | `--apply` | 이미 들어 있는 도서에 현재 카테고리 규칙(`books/categorize.py`)을 다시 적용. 옵션 없이 실행하면 바뀔 내용만 보여 주고, `--apply`를 붙여야 저장 |
+| `seed_demo` | `--force` | 데모 사용자 5명(`demo1234!`), staff `admin`(`admin1234!`), 서재·스레드·댓글·좋아요·팔로우·신고 1건. DEBUG가 아니면 `--force` 없이는 거부. 도서가 먼저 있어야 함 |
+| `fetch_aladin` | `--query-type`(기본 Bestseller BlogBest ItemEditorChoice ItemNewSpecial), `--months YYYY-MM:YYYY-MM`, `--pages 20`, `--target 0`, `--sleep 0.2`, `--timeout 10`, `--output fixtures/aladin_raw.json` | 알라딘 Open API로 도서 목록을 받아 `import_books` 입력 형식으로 저장. `ALADIN_TTB_KEY` 필요. 키는 출력에서 가림 |
+| `embed_books` | `--dry-run`, `--rebuild`, `--batch-size 100` | 도서 임베딩을 Chroma에 증분 저장(내용 해시 비교, 삭제된 책 정리). 다른 모델로 만든 컬렉션은 `--rebuild` 없이는 거부. 서버를 끈 상태에서 실행 |
+| `vector_health` | `--strict`, `--show 10` | 벡터 수, 모델 일치, 벡터 없는 책·내용이 바뀐 책·고아 벡터 점검. API 호출 없음. `--strict`면 문제가 있을 때 실패로 끝남 |
+| `flushexpiredtokens` | | simplejwt 기본 커맨드. 만료된 refresh 토큰과 블랙리스트 행 정리 |
+
+카테고리는 소설, 시/에세이, 경제/경영, 자기계발, 인문/사회/역사, 과학/IT, 어린이/청소년, 만화/웹툰, 수험서/자격증, 기타 10개입니다. 분류 우선순위는 만화 > 수험서 > 알라딘 분류 경로 > 기존 카테고리 > 기타입니다. 원본 데이터는 시집과 비소설 상당수를 '소설'로 분류해 두었기 때문에, 알라딘 분류 경로가 없고 원본 라벨이 '소설'이면 제목·출판사·설명의 키워드로 다시 판단합니다. 규칙은 `books/categorize.py`에 순수 함수로 있고, 결과를 다시 넣어도 같은 값이 나오므로 `recategorize_books`는 여러 번 실행해도 결과가 같습니다. 세부 규칙은 명세 §5와 `categorize.py` 상단 주석을 보세요.
+
+## API 개요
+
+권한 표기: 공개 / 로그인 / 작성자 / staff. 요청·응답 필드는 명세의 해당 절을 보세요.
+
+| 영역 | 엔드포인트 | 권한 | 명세 |
+|---|---|---|---|
+| 인증 | `POST /auth/register/`, `/auth/login/`, `/auth/token/refresh/`, `/auth/logout/`, `/auth/google/` | 공개 | §4.2 |
+| | `GET /auth/config/` (`{google_client_id}`, 미설정이면 null) | 공개 | §4.2 |
+| | `POST /auth/password/change/` | 로그인 | §4.2 |
+| 사용자 | `GET·PATCH·DELETE /users/me/` | 로그인 | §4.3 |
+| | `GET /users/ranking/`, `/users/{username}/`, `/users/{username}/followers/`, `/followings/`, `/threads/`, `/shelf/`, `/stats/` | 공개 | §4.3 |
+| | `POST·DELETE /users/{username}/follow/` | 로그인 | §4.3 |
+| 도서 | `GET /books/`, `/books/autocomplete/`, `/books/categories/`, `/books/top/`, `/books/featured/`, `/books/{id}/`, `/books/{id}/similar/` | 공개 | §4.4, §8.1 |
+| 서재 | `PUT·DELETE /books/{id}/shelf/`, `GET /shelf/` | 로그인 | §4.4, §8.1 |
+| 스레드 | `GET /threads/`, `/threads/top/`, `/threads/{id}/`, `/threads/{id}/comments/` | 공개 | §4.5 |
+| | `POST /threads/`, `POST·DELETE /threads/{id}/like/`, `POST /threads/{id}/comments/` | 로그인 | §4.5 |
+| | `PATCH·DELETE /threads/{id}/`, `PATCH·DELETE /comments/{id}/` | 작성자(삭제는 staff도) | §4.5 |
+| 알림 | `GET /notifications/`, `/notifications/unread-count/`, `POST /notifications/{id}/read/`, `/notifications/read-all/` | 로그인 | §4.6 |
+| 신고 | `POST /reports/` | 로그인 | §4.7 |
+| 모더레이션 | `GET /moderation/reports/`, `POST /moderation/reports/{id}/resolve/`, `/moderation/{thread\|comment}/{id}/unhide/` | staff | §4.7 |
+| 추천 | `GET /recommendations/options/` | 공개 | §4.8 |
+| | `POST /recommendations/`, `GET /recommendations/history/`, `/recommendations/for-you/`, `POST /recommendations/{id}/feedback/` | 로그인 | §4.8 |
+| | `GET /recommendations/health/` | staff | §4.8 |
+
+`POST /recommendations/`와 추천 기록의 각 항목에는 `fallback_reason`이 있습니다. `source`가 `AI`면 null이고, 폴백이면 아래 값 중 하나입니다. 내부 예외 이름이나 메시지는 응답에 넣지 않고 로그에만 남깁니다.
+
+| 값 | 의미 |
+|---|---|
+| `not_configured` | 키 없음, 벡터 컬렉션 없음·비어 있음, 임베딩 모델 불일치. 다시 시도해도 같음 |
+| `unavailable` | 타임아웃, API 오류, 응답 해석 실패, 예상하지 못한 예외. 다시 시도하면 될 수 있음 |
+| `no_candidates` | 서재·작성·비선호 도서를 빼고 나니 후보가 없음 |
+| `partial` | AI가 1~2권만 골라 나머지를 인기 도서로 채움 |
+
+dev 서버에서는 `http://127.0.0.1:8000/api/schema/swagger-ui/`에서 전체 스키마를 볼 수 있습니다.
+
+## 응답 형태
+
+목록은 DRF 페이지 번호 방식입니다. `?page=`, `?page_size=`(기본 20, 최대 100)를 받습니다.
+
 ```json
-{
-  "id": 1,
-  "username": "user1",
-  "email": "user1@example.com",
-  "followers_count": 10,
-  "followings_count": 5,
-  "reputation": 150,           // 유저 명성 점수
-  "rank": "R2",                // 유저 등급 (R1~R5)
-  "is_following": true,      // 현재 로그인한 유저의 팔로우 여부 (true/false)
-  "threads": [1, 5],        // 작성한 게시글 ID 리스트
-  "comments": [10, 12],      // 작성한 댓글 ID 리스트
-  "liked_books": [           // 좋아요 누른 도서 상세 정보 리스트 (변경됨)
-    {
-        "id": 2,
-        "title": "해리포터",
-        "cover": "...",
-        "author": "J.K. Rowling",
-        "category": {
-            "id": 1,
-            "name": "소설"
-        }
-    },
-    ...
-  ],
-  "liked_threads": [101],     // 좋아요 누른 게시글 ID 리스트
-  "user_badges": [            // 획득한 배지 목록 (NEW)
-    {
-        "badge": {
-            "code": "THREAD_5",
-            "name": "소통의 시작",
-            "description": "스레드를 5개 이상 작성하여 활발한 소통을 시작했습니다."
-        },
-        "acquired_at": "2024-12-25T14:30:00Z"
-    }
-        "acquired_at": "2024-12-25T14:30:00Z"
-    }
-  ],
-  "notifications": [          // 알림 목록 (NEW)
-    {
-        "id": 1,
-        "type": "LEVEL_UP",    // LEVEL_UP or BADGE_ACQUIRED
-        "payload": "R2",       // 랭크 코드 or 배지 이름
-        "is_read": false,
-        "created_at": "2024-12-25T14:30:00Z"
-    }
-  ]
-}
+{"count": 123, "next": "http://.../api/v1/books/?page=2", "previous": null, "results": [...]}
 ```
 
-### 알림 (Notification) - `NotificationSerializer`
+`/books/categories/`, `/books/top/`, `/books/featured/`, `/threads/top/`, `/books/{id}/similar/`, `/recommendations/for-you/`, `/books/autocomplete/`는 페이지네이션 없는 배열입니다.
+
+에러는 `core.exceptions.handler`가 한 가지 형태로 바꿉니다. 500 응답에는 예외 문자열을 넣지 않고 traceback은 로그로 남깁니다.
+
 ```json
-{
-  "id": 1,
-  "user": 1,
-  "type": "BADGE_ACQUIRED", // LEVEL_UP, BADGE_ACQUIRED, GENERIC
-  "payload": "소통의 시작",   // 알림 내용 데이터 (랭크코드/배지이름 등)
-  "is_read": false,
-  "created_at": "..."
-}
+{"code": "validation_error", "message": "입력값을 확인해 주세요.", "details": {"email": ["이미 사용 중인 이메일입니다."]}}
 ```
 
-### 카테고리 (Category) - `CategorySerializer`
-```json
- {
-  "id": 1,
-  "name": "소설",
-  "books": [1, 2, 3] // 해당 카테고리의 도서 ID 리스트
-}
-```
+| code | 상태 | 비고 |
+|---|---|---|
+| `validation_error` | 400 | `details`에 필드별 메시지 목록. 필드가 없는 오류는 `non_field_errors` |
+| `not_authenticated`, `authentication_failed`, `token_not_valid` | 401 | |
+| `invalid_credentials` | 401 | 로그인 실패 |
+| `permission_denied` | 403 | 남의 리소스 수정·삭제 등 |
+| `account_inactive` | 403 | 비활성 계정의 구글 로그인 |
+| `not_found` | 404 | 숨김 처리된 리소스를 일반 사용자가 볼 때도 404 |
+| `method_not_allowed` | 405 | 예: 스레드 `PUT` |
+| `conflict` | 409 | unique 제약 위반(`IntegrityError`)도 여기로 바뀜. 중복 신고, 이미 처리된 신고 |
+| `email_conflict` | 409 | 같은 이메일의 로컬 계정이 있는 구글 로그인 |
+| `throttled` | 429 | 메시지에 남은 대기 시간 |
+| `invalid_google_token`, `cannot_follow_self`, `own_content` | 400 | 도메인 오류 |
+| `google_login_disabled`, `google_unavailable` | 503 | 구글 설정 없음, 구글 공개키 조회 실패 |
+| `server_error` | 500 | |
 
-### 도서 (Book) - `BookDetailSerializer`
-```json
-{
-  "id": 1,
-  "title": "모순",
-  "author": "양귀자",
-  "cover": "http://image.url/cover.jpg",
-  "description": "책 소개글...",
-  "isbn13": "97911...",
-  "customerReviewRank": 9,
-  "category": {
-    "id": 2,
-    "name": "소설"
-  },
-  "like_users": [2, 5, 8], // 좋아요 누른 유저 ID 리스트
-  "like_count": 3,         // 좋아요 개수
-  "is_liked": true,        // 현재 로그인한 유저의 좋아요 여부 (True/False)
-  "threads": [101, 105]    // 관련 게시글 ID 리스트
-}
-```
+도메인 오류는 `raise ApiError("code", "한국어 메시지", status_code=..., details=None)`로, 409는 `Conflict()`로 냅니다.
 
-### 게시글 (Thread) - `ThreadDetailSerializer`
-```json
-{
-  "id": 101,
-  "user": { 
-    "id": 1,
-    "username": "user1" 
-  },
-  "book": {
-    "id": 12,
-    "title": "작별하지 않는다",
-    "author": "한강",
-    "cover": "http://image.url/cover.jpg"
-  },
-  "title": "이 책 추천합니다",
-  "content": "정말 감명 깊게 읽었습니다.",
-  "created_at": "2024-05-20T10:00:00Z",
-  "updated_at": "2024-05-20T10:00:00Z",
-  "like_count": 5,
-  "comment_count": 1,
-  "comments": [
-    {
-      "id": 5,
-      "user": { 
-        "id": 2,
-        "username": "user2" 
-      },
-      "content": "저도 읽어봐야겠네요!",
-      "created_at": "2024-05-20T11:00:00Z"
-    }
-  ],
-  "like_users": [1, 3], // 좋아요 누른 유저 ID 리스트
-  "is_liked": true      // 현재 로그인한 유저의 좋아요 여부
-}
-```
+## 인증
 
-### 내가 작성한 스레드 (My Threads - Optimized) - `ThreadSimpleSerializer`
-```json
-[
-  {
-    "id": 1,
-    "title": "게시글 제목만 포함된 가벼운 리스트",
-    "created_at": "2024-05-20T10:00:00Z"
-  },
-  ...
-]
-```
+- `DEFAULT_AUTHENTICATION_CLASSES`는 `JWTAuthentication` 하나입니다. 세션 인증은 Django admin에서만 씁니다. 기본 권한은 `IsAuthenticatedOrReadOnly`입니다.
+- 로그인·가입·구글 로그인은 `{access, user: Me}`를 돌려주고 refresh 토큰은 `refresh_token` 쿠키(HttpOnly, SameSite=Lax, Path=`/api/v1/auth/`, prod에서 Secure)로만 내려갑니다. refresh 토큰은 JSON 본문에 넣지 않습니다. 쿠키 처리는 `accounts/tokens.py`에 모여 있습니다.
+- access 15분, refresh 7일입니다. `POST /auth/token/refresh/`는 매번 refresh를 회전하고 이전 토큰을 블랙리스트에 넣습니다. 같은 쿠키로 거의 동시에 들어온 갱신 요청은 30초 유예 시간 동안 같은 새 토큰 쌍을 받습니다(캐시 사용). 이미 회전된 토큰으로 온 401은 브라우저의 더 새 쿠키를 지우지 않도록 쿠키를 그대로 둡니다.
+- `/auth/*` 뷰는 `authentication_classes = []`입니다. 만료된 Bearer 헤더가 붙어 있어도 로그인과 갱신이 막히지 않습니다.
+- 로그아웃은 refresh를 블랙리스트에 넣고 쿠키를 지웁니다. 비밀번호 변경은 그 사용자의 refresh 토큰을 모두 블랙리스트에 넣고 현재 세션에 새 쿠키를 줍니다.
+- username과 email은 대소문자를 무시하고 유일하며 로그인도 대소문자를 무시합니다. `me`, `ranking`, `admin` 등 라우트와 겹치는 예약어는 가입할 수 없습니다.
+- 구글 로그인은 `google.oauth2.id_token.verify_oauth2_token`으로 ID 토큰을 검증하고(`accounts/google.py`) `sub`로 계정을 찾습니다. `email_verified`가 아니면 거부합니다. 같은 이메일의 로컬 계정이 연결되지 않은 채 있으면 409이고, 새 계정은 `set_unusable_password()`로 만듭니다. 구글 전용 계정은 기존 비밀번호 없이 처음 비밀번호를 정할 수 있고, 탈퇴할 때는 비밀번호 대신 `{confirm: "탈퇴"}`를 보냅니다.
+- 로그인, 구글 로그인, 가입, `GET /users/me/`에서 출석을 기록합니다(KST 하루 1회).
 
-### 댓글 (Comment) - `CommentSerializer`
-```json
-{
-  "id": 5,
-  "user": { 
-    "id": 2,
-    "username": "user2" 
-  },
-  "content": "저도 읽어봐야겠네요!",
-  "created_at": "2024-05-20T11:00:00Z",
-  "updated_at": "2024-05-20T11:00:00Z",
-  "thread": 101
-}
-```
+## 쓰로틀
 
-**💡 프론트엔드 참고 사항:**
+비율은 `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`에 있고 test 설정에서는 사실상 꺼져 있습니다. IP는 DRF `get_ident`가 `DJANGO_NUM_PROXIES`에 맞춰 판단합니다.
 
-#### [게시글(Thread) 관련]
-- **데이터 포함:** 게시글 조회(GET) 시 작성자(`user`) 정보와 함께, 연결된 도서의 핵심 정보(`id, title, author, cover`)가 포함되어 내려옵니다.
-- **댓글 수:** 목록 및 상세 조회 시 제공되는 `comment_count` 필드를 활용해 댓글 수를 간편하게 표시할 수 있습니다.
-- **작성(POST):** 게시글 생성 시 `book` 필드에는 도서의 **ID(숫자)**값만 담아서 요청합니다.
-- **마이페이지 목록 조회(GET /my/):** 프로필 페이지 최적화를 위해 본문(`content`)을 제외한 **제목(`title`)과 ID, 날짜**만 반환합니다. 링크 이동용으로 설계되었습니다.
+| scope | 비율 | 기준 | 적용 |
+|---|---|---|---|
+| `anon` | 60/min | IP | 비로그인 요청 전체 |
+| `user` | 120/min | 사용자 | 로그인 요청 전체 |
+| `login` | 10/min | IP | `/auth/login/`, `/auth/google/` |
+| `login_failure` | 10/hour | username(정규화 후 해시) | 로그인 실패만 센다. 여러 IP에서 한 계정을 노리는 대입 공격 방지. 성공하면 그 시도를 돌려줌 |
+| `register` | 5/hour | IP | `/auth/register/` |
+| `ai` | 20/hour | 사용자 | `POST /recommendations/` |
 
-#### [댓글(Comment) 관련]
-- **작성 권한:** 로그인 필수(Token 인증)이며, 성공 시 작성된 댓글 데이터가 반환됩니다.
-- **삭제 권한:** 댓글 삭제는 **작성자 본인**만 가능합니다.
+`/auth/config/`는 쓰로틀이 없고 5분 동안 캐시할 수 있습니다. 쓰로틀 카운터와 refresh 유예 시간은 Django 캐시에 저장되는데 기본 설정은 프로세스별 LocMemCache입니다. 워커를 여럿 띄우는 배포라면 공유 캐시를 설정해야 정확히 동작합니다.
 
-#### [좋아요(Likes) 관련]
-- **적용 대상:** 도서(Books) 및 게시글(Threads) 모두 동일하게 적용됩니다.
-- **목록 조회 시:** 목록/상세 조회 시 각 객체에 `is_liked: true/false` 필드가 자동으로 추가됩니다. 이를 통해 별도 로직 없이 하트 UI를 그릴 수 있습니다. (비로그인 시 무조건 `false`)
-- **버튼 클릭 시:** 좋아요 토글(`POST`) 요청의 응답으로 `liked` (boolean) 상태뿐만 아니라 갱신된 `count` (integer) 값도 함께 반환됩니다. 이를 사용하여 UI의 숫자를 즉시 업데이트하세요.
-- **마이페이지:** 프로필 조회 시 `liked_books` 필드에 도서의 상세 정보(제목, 표지, 카테고리명 등)가 포함되어 내려오므로, 추가 요청 없이 '내가 찜한 도서' 목록을 구현할 수 있습니다.
+## 테스트
 
-#### [계정/프로필 관련]
-- **필수 정보:** 회원가입 및 수정 시 **이메일(email)은 필수 입력값**입니다.
-- **팔로우 여부:** 프로필 조회(`GET`) 시 `is_following` (boolean) 필드가 포함됩니다.
-- **랭킹 시스템:** 유저 정보 조회 시 `reputation` (점수)과 `rank` (등급 코드: R1~R5)가 포함됩니다. 이 값들은 **수정 불가(Read-only)**하며, 활동에 따라 서버에서 자동으로 업데이트됩니다.
-- **배지 시스템:** `user_badges` 필드에 획득한 배지 목록(`code`, `name` 등)이 포함됩니다. (NEW)
-- **알림(Notification):** `notifications` 필드에 알림 목록이 포함됩니다. (레벨업, 배지 획득 등) `payload` 값을 활용하여 알림 팝업을 띄워주세요.
-
----
-
-## 4. 랭킹 시스템 (Ranking System) - 🏆 NEW
-사용자의 활동(글/댓글 작성, 출석)을 **Reputation Point (명성 점수)**로 환산하여, **씨앗(Seed)**에서 **만개한 꽃(Blossom)**으로 성장시키는 게이미피케이션 시스템입니다.
-
-### 🏅 등급 체계 (Ranks)
-총 5단계의 등급이 존재하며, 누적 포인트에 따라 자동 승급됩니다.
-
-| 코드 | 랭크 이름 | 필요 포인트 (Threshold) | 비고 |
-| :--- | :--- | :--- | :--- |
-| `R1` | **씨앗 (Seed)** | 0 ~ 49 pts | 기본 등급 |
-| `R2` | **새싹 (Sprout)** | 50 ~ 199 pts | |
-| `R3` | **잎새 (Leaf)** | 200 ~ 499 pts | |
-| `R4` | **꽃봉오리 (Bud)** | 500 ~ 999 pts | |
-| `R5` | **꽃 (Blossom)** | 1000+ pts | 최고 등급 |
-
-### 💎 포인트 획득 규칙 (Scoring)
-서버 내부 로직(`Signal`)에 의해 자동으로 지급되며, 클라이언트가 임의로 수정할 수 없습니다.
-
-| 활동 (Action) | 포인트 | 조건 |
-| :--- | :--- | :--- |
-| **스레드 작성** | `+10` | 글 작성(`Thread`) 성공 시 |
-| **댓글 작성** | `+3` | 댓글(`Comment`) 작성 성공 시 |
-| **일일 출석** | `+5` | 매일 00:00 이후 최초 로그인 시 |
-
----
-
-## 5. 배지 시스템 (Badge System) - 🏅 NEW
-
-사용자의 독서 활동을 디지털 자산으로 남기기 위한 배지 시스템입니다. 조건 달성 시 즉시 수여됩니다.
-
-### 📜 배지 목록 및 획득 조건
-| 코드 | 이름 | 획득 조건 |
-| :--- | :--- | :--- |
-| `THREAD_5` | **소통의 시작** | 게시글(Thread) 5개 작성 시 달성 |
-| `ATTENDANCE_10` | **꾸준함의 증명** | 누적 출석 10일 달성 시 |
-
-### 🔍 특징
-- **자동 수여**: 조건 만족 시 시스템 알림 없이 즉시 프로필에 반영됩니다.
-- **메타 데이터**: 언제 배지를 획득했는지(`acquired_at`) 정보를 포함하여 제공되므로 타임라인 구성이 가능합니다.
-- **중복 방지**: 한 번 획득한 배지는 중복 수여되지 않습니다.
-
----
-
-## 6. AI 맞춤 추천 (AI Recommendation) - **Upgraded 🚀**
-
-**기능**: 사용자의 취향(장르, 분위기, 난이도 등)을 분석하여 **DB 내 도서 중** 최적의 책을 추천합니다.
-**Vector Search(RAG) + LLM(Generator)** 하이브리드 방식을 적용하여 환각(Hallucination) 없이 DB에 실제로 존재하는 도서만 정확하게 추천합니다.
-
-**Request (POST):**
-```json
-{
-    "genre": "소설",         // 필수 (자유 텍스트 가능, DB 장르와 유사도 매칭)
-    "mood": "힐링",          // 필수 (분위기, 감정 등)
-    "difficulty": "가벼운",   // 필수 (난이도)
-    "extra_request": "따뜻한 위로가 되는 이야기" // 선택 (추가 제약사항)
-}
-```
-
-**Response (200 OK):**
-- 기존 `Book` 데이터에 `recommend_reason`과 `category_name` 필드가 추가되어 반환됩니다.
-```json
-[
-    {
-        "id": 15,
-        "title": "어린 왕자",
-        "author": "생텍쥐페리",
-        "cover": "...",
-        "recommend_reason": "순수한 동심으로 돌아가 지친 마음을 위로받을 수 있는 최고의 힐링 도서입니다.",
-        "category_name": "소설"
-    },
-    ... (최대 3권)
-]
-```
-
-**특이사항:**
-- **속도**: 벡터 검색 및 LLM 추론으로 인해 응답까지 약 3~5초 소요될 수 있습니다. (로딩 처리 권장)
-- **정확도**: 도서의 **줄거리(Description)** 를 AI가 직접 읽고 추천 사유를 작성하므로 매우 구체적입니다.
-- **Fallback**: 조건에 딱 맞는 AI 추천 결과가 없을 경우, 검색 유사도가 가장 높은 상위 3권을 '기본 추천'으로 반환하여 빈 화면을 방지합니다.
-
----
-
-## 7. 기술 스택 (Tech Stack)
-
-### Backend Framework
-- **Django 5.2**: 웹 애플리케이션의 핵심 로직과 ORM을 담당합니다.
-- **Django REST Framework (DRF)**: RESTful API 구축을 위한 강력한 툴킷입니다.
-
-### Security & Auth
-- **dj-rest-auth & django-allauth**: 회원가입, 로그인, 토큰 발급 및 계정 관리를 안전하게 처리합니다.
-- **django-cors-headers**: 프론트엔드와의 안전한 리소스 공유(CORS) 설정을 관리합니다.
-
-### AI & Vector Engine
-- **OpenAI API (GPT-4o-mini)**: 자연어 이해 및 추천 사유 생성(Generation)을 담당합니다.
-- **ChromaDB**: 도서 텍스트 임베딩을 저장하고 검색하는 **벡터 데이터베이스** 역할을 수행합니다.
-- **text-embedding-3-small**: 텍스트를 고차원 벡터로 변환하는 임베딩 모델입니다.
-
----
-
-## 8. 개발 환경 설정 (Setup & Commands)
-
-### 초기 데이터 설정 (Data Setup)
-서버 실행 전, 도서 데이터와 벡터 임베딩을 초기화해야 AI 기능이 정상 동작합니다.
-
-**1. 데이터 로드 (Fixtures)**
-기본 도서 및 카테고리 데이터 DB 스키마에 로드
 ```bash
-python manage.py loaddata fixtures/master_data.json
+pytest -q                                  # 전체
+pytest threads -q                          # 앱 하나
+pytest -k "shelf and not commands" -q      # 이름으로 고르기
+coverage run -m pytest -q && coverage report
 ```
 
-**2. 도서 벡터 임베딩 (Embedding)**
-DB에 있는 모든 도서 정보를 벡터화하여 ChromaDB에 저장 (약 1~2분 소요)
-```bash
-python manage.py embed_books
-```
-*주의: `.env` 파일에 `OPENAI_API_KEY`가 올바르게 설정되어 있어야 합니다.*
+- 테스트는 앱마다 `<app>/tests/test_*.py`에 둡니다. 버그를 고치면 회귀 테스트를 함께 추가합니다.
+- 팩토리는 `core/testing/factories.py`에 모든 모델 것이 있습니다(`UserFactory`, `StaffUserFactory`, `GoogleUserFactory`, `BookFactory`, `ShelfEntryFactory`, `ThreadFactory`, `CommentFactory`, `ReportFactory`, `NotificationFactory`, `RecommendationLogFactory` 등). 기본 비밀번호는 `DEFAULT_PASSWORD = "testpass123!"`입니다.
+- `Back/conftest.py` 픽스처: `api_client`(비로그인), `user`, `other_user`, `staff_user`, `auth_client`·`staff_client`(Bearer 헤더를 단 `APIClient`, `client.user`로 사용자 접근), 헬퍼 `make_auth_client(user)`. 모든 테스트 전후로 캐시를 비워 쓰로틀 카운터가 섞이지 않습니다.
+- `recommendations/tests/conftest.py`는 모든 추천 테스트에 빈 임시 Chroma 컬렉션과 "키 없음" 클라이언트를 자동으로 끼웁니다. AI 경로를 시험할 때는 `fake_llm`, `fake_embedder`, `index_books` 픽스처를 씁니다. 네트워크와 저장소의 `vector_storage/`에는 닿지 않습니다.
+- 목록 API는 쿼리 수가 데이터 양과 무관한지 검사합니다. 적은 데이터와 많은 데이터에서 쿼리 수가 같고 상한을 넘지 않아야 합니다.
+
+  ```python
+  def test_thread_list(api_client, django_assert_max_num_queries):
+      make_threads(3)
+      small = count_queries(api_client, url)
+      make_threads(17)
+      with django_assert_max_num_queries(MAX_LIST_QUERIES):
+          api_client.get(url)
+      assert count_queries(api_client, url) == small
+  ```
+
+- 린트와 포맷은 ruff 하나로 합니다(줄 길이 100). `ruff check .`, `ruff format .`. 마이그레이션 누락은 `python manage.py makemigrations --check --dry-run`으로 확인합니다.
+
+## 새 엔드포인트 추가 체크리스트
+
+1. 명세(`docs/REFACTOR_SPEC.md` §4)에 경로, 권한, 요청·응답 형태, 에러 코드를 먼저 적습니다.
+2. 모델을 바꿨다면 `makemigrations`로 마이그레이션을 만들고 admin에 등록합니다(`__str__` 포함).
+3. 쓰기 로직은 `services.py`에 `transaction.atomic`으로, 조회는 `selectors.py`에 `select_related`/`prefetch_related`/annotate로 작성합니다. 점수·배지가 걸리면 `gamification.services`의 훅을, 알림이 필요하면 `notifications.services.notify()`를 같은 트랜잭션에서 호출합니다(삭제 훅은 `.delete()` 전에).
+4. 입력은 serializer로 검증합니다. 클라이언트가 보내는 id는 `core.fields.IdField`/`IdRelatedField`를 써서 범위를 벗어난 값이 500이 되지 않게 합니다. 응답 serializer는 내부 필드(이메일 등)를 노출하지 않는지 확인합니다.
+5. 뷰에 `permission_classes`, 필요하면 `throttle_classes`를 지정하고, 도메인 오류는 `ApiError`로 냅니다. 목록이면 기본 페이지네이션을 그대로 씁니다.
+6. 앱 `urls.py`의 해당 리스트(`books_urlpatterns` 등)에 이름을 붙여 추가합니다. `config/urls.py`가 `/api/v1/<prefix>/`에 마운트합니다. `users/<username>/...`처럼 고정 경로와 겹치면 순서를 확인합니다.
+7. `@extend_schema`로 스키마를 적고 `python manage.py spectacular --validate --fail-on-warn --file schema.yml`로 확인합니다(생성된 파일은 지웁니다).
+8. 성공, 권한(비로그인·남의 리소스·staff), 검증 실패, 404, 쿼리 수 테스트를 씁니다.
+9. `ruff check .`, `ruff format .`, `pytest -q`를 통과시킵니다. 프론트에서 쓰는 API라면 `Front/ssafy-book/src/api/`의 모듈도 함께 고칩니다.

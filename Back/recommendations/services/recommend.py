@@ -10,7 +10,8 @@
 7. write a ``RecommendationLog`` (latency, prompt version, source, expanded query)
 
 Every AI failure (no key, empty/mismatched vector DB, timeout, API error, unparsable answer)
-ends in the fallback. Nothing from an exception reaches the response.
+ends in the fallback. Nothing from an exception reaches the response; the client only gets a
+coarse ``fallback_reason`` (see :func:`public_fallback_reason`).
 """
 
 import hashlib
@@ -29,7 +30,13 @@ from core.utils import collapse_whitespace, truncate
 from .. import conf
 from ..clients import Embedder, LLMClient, get_embedder, get_llm
 from ..datatypes import Pick, RecommendParams
-from ..errors import AIError, EmbeddingModelMismatch, NoCandidates, VectorStoreEmpty
+from ..errors import (
+    AIError,
+    AIServiceError,
+    EmbeddingModelMismatch,
+    NoCandidates,
+    VectorStoreEmpty,
+)
 from ..models import RecommendationLog
 from ..prompts import curator, expansion
 from ..retrieval.candidates import (
@@ -50,10 +57,50 @@ _HANGUL_RE = re.compile(r"[가-힣]")
 MAX_SEARCH_K = 300
 
 
+# public ``fallback_reason`` codes (spec §4.8); null when ``source`` is AI
+FALLBACK_NOT_CONFIGURED = "not_configured"  # no key / no or empty collection / model mismatch
+FALLBACK_UNAVAILABLE = "unavailable"  # timeout, API error, bad answer, unexpected error
+FALLBACK_NO_CANDIDATES = "no_candidates"  # nothing left after excluding the reader's books
+FALLBACK_PARTIAL = "partial"  # 1-2 valid AI picks, topped up from the fallback
+FALLBACK_REASONS = (
+    FALLBACK_NOT_CONFIGURED,
+    FALLBACK_UNAVAILABLE,
+    FALLBACK_NO_CANDIDATES,
+    FALLBACK_PARTIAL,
+)
+#: key under which the public reason is kept in ``RecommendationLog.params`` (no extra column)
+LOG_FALLBACK_KEY = "_fallback_reason"
+
+_NOT_CONFIGURED_CODES = {
+    "not_configured",
+    "vector_store_empty",
+    "vector_store_missing",
+    "embedding_model_mismatch",
+}
+
+
+def public_fallback_reason(internal: str, *, ai_picks: int = 0, error=None) -> str:
+    """Map an internal fallback code onto the public ``fallback_reason``.
+
+    ``not_configured`` means retrying cannot help (fix the server setup); ``unavailable`` means
+    it may. An auth error from the provider (bad key) counts as not configured.
+    """
+    if internal in _NOT_CONFIGURED_CODES:
+        return FALLBACK_NOT_CONFIGURED
+    if isinstance(error, AIServiceError) and error.is_auth_error:
+        return FALLBACK_NOT_CONFIGURED
+    if internal == NoCandidates.reason:
+        return FALLBACK_NO_CANDIDATES
+    if internal == "too_few_picks":
+        return FALLBACK_PARTIAL if ai_picks else FALLBACK_UNAVAILABLE
+    return FALLBACK_UNAVAILABLE
+
+
 @dataclass
 class RecommendationResult:
     log: RecommendationLog
     items: list[dict]
+    fallback_reason: str | None = None
 
 
 @dataclass
@@ -63,6 +110,7 @@ class _Outcome:
     query_text: str = ""
     prompt_version: str = ""
     fallback_reason: str = ""
+    error: AIError | None = None
 
 
 def cache_key(namespace: str, *parts) -> str:
@@ -199,6 +247,7 @@ def recommend(user, params: RecommendParams) -> RecommendationResult:
         _run_ai(params, reader, outcome)
     except AIError as exc:
         outcome.fallback_reason = exc.reason
+        outcome.error = exc
     except Exception:
         logger.exception("unexpected error in the AI recommendation pipeline")
         outcome.fallback_reason = "unexpected_error"
@@ -207,8 +256,12 @@ def recommend(user, params: RecommendParams) -> RecommendationResult:
 
     picks = outcome.picks[: conf.RECOMMEND_COUNT]
     source = RecommendationLog.Source.AI
+    fallback_reason = None
     if len(picks) < conf.RECOMMEND_COUNT:
         source = RecommendationLog.Source.FALLBACK
+        fallback_reason = public_fallback_reason(
+            outcome.fallback_reason or "too_few_picks", ai_picks=len(picks), error=outcome.error
+        )
         picked_titles = {
             normalize_title(outcome.candidates[pick.book_id].title)
             for pick in picks
@@ -224,7 +277,7 @@ def recommend(user, params: RecommendParams) -> RecommendationResult:
     items = rec_items(picks)
     log = RecommendationLog.objects.create(
         user=user,
-        params=params.to_log(),
+        params={**params.to_log(), LOG_FALLBACK_KEY: fallback_reason},
         expanded_query=outcome.query_text,
         source=source,
         book_ids=[item["book"].pk for item in items],
@@ -232,4 +285,4 @@ def recommend(user, params: RecommendParams) -> RecommendationResult:
         latency_ms=int((time.monotonic() - started) * 1000),
         prompt_version=outcome.prompt_version,
     )
-    return RecommendationResult(log=log, items=items)
+    return RecommendationResult(log=log, items=items, fallback_reason=fallback_reason)

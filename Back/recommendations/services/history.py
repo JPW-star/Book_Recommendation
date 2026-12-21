@@ -8,6 +8,7 @@ from books.models import Book, Category
 
 from ..models import RecommendationFeedback, RecommendationLog
 from .items import load_books_in_order
+from .recommend import FALLBACK_REASONS, LOG_FALLBACK_KEY
 
 
 def history_queryset(user):
@@ -47,6 +48,9 @@ def build_history(logs: Sequence[RecommendationLog], user) -> list[dict]:
     entries = []
     for log in logs:
         params = dict(log.params) if isinstance(log.params, dict) else {}
+        fallback_reason = params.pop(LOG_FALLBACK_KEY, None)
+        if log.source == RecommendationLog.Source.AI or fallback_reason not in FALLBACK_REASONS:
+            fallback_reason = None  # logs written before the reason was stored stay null
         category_id = params.get("category")
         params["category_name"] = names.get(category_id) or params.get("category_name")
         reasons = log.reasons if isinstance(log.reasons, dict) else {}
@@ -64,6 +68,7 @@ def build_history(logs: Sequence[RecommendationLog], user) -> list[dict]:
                 "id": log.pk,
                 "params": params,
                 "source": log.source,
+                "fallback_reason": fallback_reason,
                 "items": items,
                 "created_at": log.created_at,
             }

@@ -10,6 +10,7 @@ import logging
 from django.db import transaction
 
 from gamification import services as gamification
+from notifications import services as notifications
 from notifications.models import Notification
 from notifications.services import notify
 
@@ -46,13 +47,21 @@ def update_thread(thread: Thread, **changes) -> Thread:
     return thread
 
 
-def delete_thread(thread: Thread) -> None:
-    """Revoke the thread's points (and its likes'/comments' points), then delete it."""
+def delete_thread(thread: Thread) -> bool:
+    """Revoke the thread's points (and its likes'/comments' points), then delete it.
+
+    The row is locked first, so concurrent deletes of the same thread revoke once; returns
+    False when it was already gone.
+    """
     thread_id = thread.pk
     with transaction.atomic():
+        if not _lock(Thread, thread_id):
+            return False
         gamification.on_thread_deleted(thread)
+        notifications.delete_for_threads([thread_id])
         thread.delete()
     logger.info("thread %s deleted", thread_id)
+    return True
 
 
 def like_thread(thread: Thread, user) -> bool:
@@ -101,7 +110,17 @@ def update_comment(comment: Comment, *, content: str) -> Comment:
     return comment
 
 
-def delete_comment(comment: Comment) -> None:
+def delete_comment(comment: Comment) -> bool:
+    """Revoke the comment's points and delete it. False when it was already gone."""
     with transaction.atomic():
+        if not _lock(Comment, comment.pk):
+            return False
         gamification.on_comment_deleted(comment)
+        notifications.delete_for_comments([comment.pk])
         comment.delete()
+    return True
+
+
+def _lock(model, pk) -> bool:
+    """``SELECT ... FOR UPDATE`` the row (inside the caller's transaction); False if missing."""
+    return bool(list(model.objects.select_for_update().filter(pk=pk).values_list("pk", flat=True)))

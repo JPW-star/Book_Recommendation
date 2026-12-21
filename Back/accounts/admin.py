@@ -1,7 +1,9 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.db import transaction
 
 from .models import Follow, User
+from .services import delete_account
 
 
 @admin.register(User)
@@ -42,6 +44,16 @@ class UserAdmin(BaseUserAdmin):
     @admin.display(boolean=True, description="구글 연결")
     def has_google(self, obj):
         return bool(obj.google_sub)
+
+    # deleting goes through the account service: other users' points earned through this
+    # account's threads/likes are revoked and its refresh tokens blacklisted first
+    def delete_model(self, request, obj):
+        delete_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            for user in queryset.order_by("pk"):
+                delete_account(user)
 
 
 @admin.register(Follow)

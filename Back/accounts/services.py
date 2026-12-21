@@ -7,9 +7,9 @@ import secrets
 from django.db import IntegrityError, transaction
 
 from core.exceptions import ApiError
-from gamification.services import on_follow
+from gamification.services import on_account_deleted, on_follow
 from notifications.models import Notification
-from notifications.services import notify
+from notifications.services import delete_for_account, notify
 
 from .google import GoogleIdentity
 from .models import Follow, User
@@ -119,7 +119,16 @@ def change_password(user: User, new_password: str) -> None:
 
 
 def delete_account(user: User) -> None:
+    """Delete ``user`` and everything that cascades with it.
+
+    First takes back the points other users earned through the account's content and likes
+    (``gamification.services.on_account_deleted``: commenters on its threads, authors it liked)
+    and the like/comment notifications its content caused, then revokes every refresh token.
+    All in one transaction.
+    """
     with transaction.atomic():
+        on_account_deleted(user)
+        delete_for_account(user)
         blacklist_all_for_user(user)
         user.delete()
 

@@ -4,6 +4,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from accounts.serializers import UserMiniSerializer
+from core.fields import IdField
 from core.utils import collapse_whitespace, truncate
 
 from .models import Report
@@ -22,7 +23,7 @@ class ReportCreateSerializer(serializers.Serializer):
         choices=TARGET_TYPES,
         error_messages={"invalid_choice": "신고 대상은 thread 또는 comment만 가능합니다."},
     )
-    target_id = serializers.IntegerField(min_value=1)
+    target_id = IdField()
     reason = serializers.ChoiceField(
         choices=Report.Reason.choices,
         error_messages={"invalid_choice": "신고 사유를 선택해 주세요."},

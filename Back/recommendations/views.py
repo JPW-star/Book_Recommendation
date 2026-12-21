@@ -79,7 +79,9 @@ class RecommendView(APIView):
         summary="AI 도서 추천 (3권)",
         description=(
             "AI가 실패하면(키 없음, 벡터 DB 없음, 시간 초과, 응답 오류) 인기 도서로 채우고 "
-            "source를 FALLBACK으로 돌려준다. throttle scope `ai`."
+            "source를 FALLBACK으로 돌려준다. fallback_reason: AI면 null, not_configured(다시 "
+            "시도해도 소용없음), unavailable(다시 시도하면 될 수 있음), no_candidates(제외 후 "
+            "후보 없음), partial(AI가 1~2권만 골라 나머지를 인기 도서로 채움). throttle scope `ai`."
         ),
         request=RecommendRequestSerializer,
         responses={200: RecommendationOutSerializer, 400: _VALIDATION},
@@ -88,7 +90,12 @@ class RecommendView(APIView):
         serializer = RecommendRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = recommend(request.user, serializer.to_params())
-        data = {"id": result.log.pk, "source": result.log.source, "items": result.items}
+        data = {
+            "id": result.log.pk,
+            "source": result.log.source,
+            "fallback_reason": result.fallback_reason,
+            "items": result.items,
+        }
         return Response(RecommendationOutSerializer(data, context={"request": request}).data)
 
 

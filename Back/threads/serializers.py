@@ -11,6 +11,7 @@ from rest_framework import serializers
 from accounts.serializers import UserMiniSerializer
 from books.models import Book
 from books.serializers import BookMiniSerializer
+from core.fields import IdRelatedField
 from core.utils import collapse_whitespace, truncate
 
 from .models import COMMENT_MAX_LENGTH, Comment, Thread
@@ -156,7 +157,7 @@ class _ThreadFieldsSerializer(serializers.Serializer):
 class ThreadCreateSerializer(_ThreadFieldsSerializer):
     """POST /threads/ ``{book, title, content, read_date?}``."""
 
-    book = serializers.PrimaryKeyRelatedField(
+    book = IdRelatedField(
         queryset=Book.objects.all(),
         error_messages={
             "does_not_exist": "존재하지 않는 도서입니다.",

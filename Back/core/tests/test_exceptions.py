@@ -133,3 +133,21 @@ def test_real_endpoint_uses_error_shape(api_client):
         "message": "로그인이 필요합니다.",
         "details": None,
     }
+
+
+def test_parse_error_does_not_leak_parser_internals(api_client):
+    response = api_client.post(
+        "/api/v1/auth/login/", data="{bad json", content_type="application/json"
+    )
+    assert response.status_code == 400
+    assert response.json() == {
+        "code": "parse_error",
+        "message": "요청 본문을 해석할 수 없습니다.",
+        "details": None,
+    }
+
+
+def test_unsupported_media_type_does_not_echo_the_content_type():
+    _, data = body(exceptions.UnsupportedMediaType("text/<script>"))
+    assert data["code"] == "unsupported_media_type"
+    assert data["message"] == "지원하지 않는 요청 형식입니다."

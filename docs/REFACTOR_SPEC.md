@@ -42,11 +42,14 @@ Back/
   - `DEFAULT_AUTHENTICATION_CLASSES`: `rest_framework_simplejwt.authentication.JWTAuthentication`. 세션 인증은 admin 전용으로 Django 기본을 유지한다.
   - `DEFAULT_PERMISSION_CLASSES`: `IsAuthenticatedOrReadOnly`
   - `DEFAULT_PAGINATION_CLASS`: `core.pagination.StandardPagination` (page_size 20, `?page_size=` 최대 100)
-  - `DEFAULT_THROTTLE_RATES`: anon `60/min`, user `120/min`, login `10/min`, register `5/hour`, ai `20/hour`
+  - `DEFAULT_THROTTLE_RATES`: anon `60/min`, user `120/min`, login `10/min`, login_failure `10/hour`(아이디별 로그인 실패, §4.2), register `5/hour`, ai `20/hour`
+  - `NUM_PROXIES`: 환경변수 `DJANGO_NUM_PROXIES`(기본 0). 스로틀은 클라이언트 IP로 키를 만든다. 0이면 `REMOTE_ADDR`만 쓰고 `X-Forwarded-For`는 무시한다(클라이언트가 위조할 수 있으므로). 배포 시 `X-Forwarded-For`를 덧붙이는 신뢰할 수 있는 프록시 수를 넣는다(nginx 한 대면 1). 실제보다 크게 잡으면 위조된 주소를 믿게 된다.
   - `EXCEPTION_HANDLER`: `core.exceptions.handler`
   - `DEFAULT_SCHEMA_CLASS`: drf-spectacular. Swagger는 dev에서만 연다.
 - SIMPLE_JWT: ACCESS 15분, REFRESH 7일, `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `rest_framework_simplejwt.token_blacklist`를 설치한다.
 - refresh 쿠키: 이름 `refresh_token`, `HttpOnly`, `SameSite=Lax`, `Secure`(prod만), `Path=/api/v1/auth/`
+  - **배포 주의**: `SameSite=Lax`이므로 프론트와 API는 같은 사이트(same-site)로 서비스해야 한다. 운영에서는 리버스 프록시로 한 도메인 아래에 둔다(예: `https://example.com/`은 프론트, `https://example.com/api/`는 Django). 다른 사이트에서 API를 부르면 refresh 쿠키가 전송되지 않아 새로고침 후 로그인이 풀린다.
+  - refresh 회전의 유예 창(§4.2)은 Django 캐시에 저장된다. 워커 프로세스가 여럿이면 공유 캐시(Redis/Memcached)를 써야 한다. 기본 LocMemCache에서는 다른 워커로 간 중복 요청이 401(쿠키 유지)이 될 뿐이다.
 - CORS: dev는 `http://localhost:5173`, `http://127.0.0.1:5173`을 허용하고 `CORS_ALLOW_CREDENTIALS=True`로 둔다. 프론트는 dev에서 Vite 프록시를 쓰므로 같은 오리진이다.
 - 로깅: `print` 사용 금지. `logging.getLogger(__name__)`만 쓴다.
 - `TIME_ZONE=Asia/Seoul`. 날짜 계산에는 `timezone.localdate()`를 쓴다.
@@ -56,6 +59,8 @@ Back/
 - **목록 응답**: `{"count": n, "next": url|null, "previous": url|null, "results": [...]}`
 - **에러 응답**: `{"code": "validation_error"|"not_authenticated"|"permission_denied"|"not_found"|"throttled"|"conflict"|"server_error"|..., "message": "사람이 읽을 한국어 메시지", "details": {필드: [메시지]} | null}`. 500 응답에 예외 문자열을 넣지 않는다.
 - **부분 수정은 PATCH**로 한다. 삭제는 `204`이고 body가 없다.
+- 클라이언트가 보내는 id(쿼리 `?book=`·`?category=`, 본문 `book`·`category`·`target_id`·`book_id`·`favorite_category_ids`)는 `1 ~ 2^63-1` 범위만 받는다(`core.fields.IdField`·`IdRelatedField`). 범위 밖은 DB 조회 전에 400 `validation_error`다(SQLite에서 FK 필터가 `OverflowError` 500을 내던 문제).
+- 본문 JSON을 해석할 수 없으면 400 `parse_error` "요청 본문을 해석할 수 없습니다."이다. 파서 내부 문구(영문)나 클라이언트가 보낸 media type은 메시지에 넣지 않는다.
 - 남의 리소스를 수정·삭제하려 하면 `403`을 준다. 숨김 처리된 리소스를 일반 사용자가 조회하면 `404`를 준다.
 - 날짜·시간은 ISO 8601이다(`created_at` 등).
 - 쿼리 성능: 목록 API는 `select_related`/`prefetch_related`와 `annotate(Count, Exists)`를 써서 **목록 길이와 무관한 고정 쿼리 수**여야 한다. 테스트에서 `django_assert_max_num_queries`로 검증한다.
@@ -190,6 +195,7 @@ def revoke(user, kind: str, object_id: int | None) -> None                    # 
 def record_attendance(user) -> bool                                           # KST 오늘 첫 호출이면 True
 def evaluate_badges(user, rules=None) -> list[Badge]                          # 새로 획득한 배지 반환 (+알림). rules로 평가할 규칙 제한
 def on_thread_created(thread) / on_thread_deleted(thread)                    # *_deleted 훅은 .delete() **전에** 호출
+def on_account_deleted(user)                                                  # 계정 삭제 전: 남이 이 계정 때문에 얻은 점수 회수
 def on_comment_created(comment) / on_comment_deleted(comment)
 def on_thread_liked(thread, liker) / on_thread_unliked(thread, liker)
 def on_follow(follower, following)                                            # FOLLOWER_10 배지 평가
@@ -198,11 +204,15 @@ def on_shelf_changed(user)                                                    # 
 # notifications/services.py
 def notify(recipient, type: str, *, actor=None, thread=None, comment=None, payload=None) -> Notification | None
                                                                               # recipient == actor 이면 None
+def delete_for_threads(thread_ids) / delete_for_comments(comment_ids)         # 삭제 전: 그 콘텐츠의 좋아요·댓글 알림 삭제
+def delete_for_account(user)                                                  # 계정 삭제 전: 그 계정의 글·댓글·좋아요가 만든 알림 삭제
 ```
 - 랭크가 오르면 `LEVEL_UP` 알림을, 배지를 얻으면 `BADGE_ACQUIRED` 알림을 만든다.
 - `record_attendance`는 로그인, 구글 로그인, 회원가입, `GET /users/me/` 시점에 호출한다.
 - 훅은 **점수·배지만** 다룬다. `FOLLOW`/`THREAD_LIKE`/`THREAD_COMMENT` 알림은 뷰가 `notify()`로 직접 만든다. `notify`는 읽지 않은 같은 `FOLLOW`/`THREAD_LIKE` 알림이 있으면 새로 만들지 않고 그것을 돌려준다(좋아요 토글 스팸 방지).
-- `on_thread_deleted`는 스레드 점수와 함께 그 스레드가 받은 `LIKE_RECEIVED`, 그 스레드에 달린 댓글들의 `COMMENT` 점수까지 회수한다(CASCADE로 사라지므로). 저장되지 않은 인스턴스로 부르면 `ValueError`.
+- `on_thread_deleted`는 스레드 점수와 함께 그 스레드가 받은 `LIKE_RECEIVED`, 그 스레드에 달린 댓글들의 `COMMENT` 점수까지 회수한다(CASCADE로 사라지므로). `LIKE_RECEIVED`는 `ThreadLike` 행이 아니라 원장 키 범위 `[thread_id*10**10, (thread_id+1)*10**10)`로 찾으므로, 좋아요 행이 먼저 사라진 경우(좋아요한 계정 삭제 등)도 회수된다. 저장되지 않은 인스턴스로 부르면 `ValueError`.
+- 회수는 **실제로 지운 원장 행만큼만** 점수를 뺀다. 행을 잠그고 읽은 뒤 `(user, points)` 묶음별로 pk 삭제하고 삭제 건수 × points를 뺀다. 같은 대상을 두 번(또는 동시에) 회수해도 두 번 빠지지 않는다. `threads.services.delete_thread`/`delete_comment`는 대상 행을 먼저 `select_for_update`로 잠그고, 이미 없으면 아무것도 하지 않는다(False 반환).
+- `on_account_deleted(user)`: 그 사용자의 스레드마다 `on_thread_deleted`(행 잠금, 댓글 단 사람들의 `COMMENT` 점수 회수)를 부르고, 그 사용자가 누른 좋아요로 다른 작성자가 받은 `LIKE_RECEIVED`를 회수한다. 본인의 원장·출석·댓글 점수는 계정과 함께 CASCADE로 지워진다(댓글 점수는 작성자 본인 것뿐이다). `accounts.services.delete_account`가 한 트랜잭션에서 `on_account_deleted` → `delete_for_account` → refresh 토큰 전체 블랙리스트 → `user.delete()` 순으로 실행한다.
 - `LIKE_RECEIVED`의 `object_id`는 `like_object_id(thread_id, liker_id) = thread_id * 10**10 + liker_id`이다(같은 사람의 재좋아요로 중복 지급 불가). 헬퍼: `rank_for(reputation) -> "R1".."R5"`.
 - 알림 문장은 `notifications.messages.render_message(notification) -> str`로 만든다(wave 2 Notification 직렬화의 `message`).
 
@@ -241,17 +251,25 @@ RecItem       {book: BookList, reason}
 | Method | Path | 권한 | 요청 | 응답 |
 |---|---|---|---|---|
 | POST | /auth/register/ | 🔓 throttle register | {username, email, password1, password2} | 201 `{access, user: Me}` + refresh 쿠키 |
-| POST | /auth/login/ | 🔓 throttle login | {username, password} | 200 `{access, user: Me}` + refresh 쿠키 / 401 `invalid_credentials` |
-| POST | /auth/token/refresh/ | 🔓 (쿠키) | – | 200 `{access}` + 회전된 refresh 쿠키 / 401이면 쿠키 삭제 |
+| POST | /auth/login/ | 🔓 throttle login + login_failure | {username, password} | 200 `{access, user: Me}` + refresh 쿠키 / 401 `invalid_credentials` / 429 `throttled` |
+| POST | /auth/token/refresh/ | 🔓 (쿠키) | – | 200 `{access}` + 회전된 refresh 쿠키 / 401 `token_not_valid` (쿠키 삭제 조건은 아래) |
 | POST | /auth/logout/ | 🔓 (쿠키) | – | 204, refresh 블랙리스트 등록 + 쿠키 삭제 |
 | POST | /auth/google/ | 🔓 throttle login | {credential} | 200 `{access, user: Me, created}` / 400 `invalid_google_token` / 409 `email_conflict` |
 | POST | /auth/password/change/ | 🔐 | {old_password, new_password1, new_password2} | 204 (Django 비밀번호 검증기 적용) |
+| GET | /auth/config/ | 🔓 (스로틀 없음) | – | 200 `{"google_client_id": string \| null}`. 서버에 `GOOGLE_CLIENT_ID`가 없거나 비어 있으면 null. `Cache-Control: public, max-age=300` |
 
 - 회원가입 검증: username 3~20자(영문·숫자·`_`), email 필수이며 대소문자 무시 unique, 비밀번호는 Django validators를 적용한다.
 - username은 대소문자 무시 unique이며, 로그인도 대소문자를 무시한다. 예약어(`me`, `ranking`, `admin`, `administrator`, `root`, `staff`, `system`, `moderator`, `support`)는 쓸 수 없다(`/users/{username}/` 라우트 충돌 방지).
 - 인증 뷰(`/auth/*`)는 `authentication_classes = []`이다. 만료된 Bearer 헤더가 있어도 로그인·갱신이 막히지 않는다.
+- 로그인 스로틀: IP별 `login`(10/min)에 더해, **아이디별 로그인 실패** `login_failure`(10/hour)가 있다. 키는 앞뒤 공백을 지우고 소문자로 바꾼 username(해시)이다. 요청 검증이 끝난 뒤 시도 1회를 원자적으로 예약하고(병렬 추측으로 한도를 넘을 수 없다), 로그인에 성공하면 예약을 돌려준다. 그래서 성공한 로그인과 400 검증 오류는 세지 않고 `invalid_credentials`만 센다. 한도를 넘으면 맞는 비밀번호여도 429다(창은 첫 실패부터 1시간 고정). 여러 IP에서 한 계정을 노리는 비밀번호 대입을 막는 대신, 공격자가 특정 계정의 로그인을 최대 1시간 막을 수 있다(수용한 트레이드오프).
+- refresh 회전과 동시 요청: 회전은 이전 토큰의 `BlacklistedToken` 행(unique)을 넣는 것으로 "선점"하므로 같은 토큰으로 동시에 와도 새 토큰은 하나만 만들어진다. 회전 결과는 이전 토큰의 `jti`를 키로 **30초** 캐시에 남는다(`accounts.tokens.REFRESH_GRACE_SECONDS`). 이 창 안에 같은 이전 토큰으로 다시 오면(여러 탭, 재시도) 401 대신 **같은 새 쌍**(200, 같은 쿠키)을 준다. 단, 그 새 refresh가 로그아웃·비밀번호 변경으로 이미 폐기됐다면 주지 않는다(그사이 다시 회전됐으면 최대 3단계까지 최신 쌍을 따라간다).
+- refresh 401의 쿠키 처리: 쿠키가 없음·형식 오류·만료·서명 불일치, 사용자가 비활성·삭제됨이면 **쿠키를 삭제**한다. 창이 지난 뒤 이미 회전·로그아웃된(블랙리스트) 토큰이면 401이지만 **쿠키는 지우지 않는다**(동시 요청이 방금 브라우저에 새 쿠키를 심었을 수 있으므로).
+- 로그아웃은 받은 토큰과 함께, 유예 창 안에서 그 토큰이 회전돼 생긴 후속 토큰도 블랙리스트에 넣는다.
+- `/auth/config/`: 프론트는 빌드 환경변수 대신 이 값으로 구글 버튼 표시 여부와 client ID를 정한다(프론트·백엔드 설정 불일치로 버튼은 보이는데 503이 나던 문제). client ID는 공개 값이다. 상수 응답이라 스로틀을 걸지 않아 anon 예산을 쓰지 않는다.
+- 수용한 위험(문서화): ① access 토큰은 상태가 없으므로 로그아웃·비밀번호 변경 뒤에도 만료(최대 15분)까지 유효하다. refresh는 즉시 폐기된다. ② 비밀번호가 없는 구글 전용 계정은 access 토큰만으로(기존 비밀번호 확인 없이) 첫 비밀번호를 정할 수 있다. access 토큰은 메모리에만 있고 15분짜리라 수용한다.
 - 회원가입도 로그인처럼 출석을 기록한다.
 - 구글 오류 코드: 서버에 `GOOGLE_CLIENT_ID`가 없으면 503 `google_login_disabled`, 구글 공개키 조회 실패는 503 `google_unavailable`, 비활성 계정은 403 `account_inactive`.
+- 구글 공개키: 모듈 단위 전송 객체(`accounts.google.CachingCertsRequest`, 공유 `requests.Session`, 타임아웃 5초)로 가져오고, 구글의 `Cache-Control: max-age`만큼(최대 6시간, 없으면 1시간) 프로세스 메모리에 둔다. 실패한 응답은 캐시하지 않는다. 서명된 JWT 형태가 아닌 credential(점 3개, RS256, `kid` 헤더)은 네트워크 없이 400이다. 모르는 `kid`는 최대 1분에 한 번만 다시 가져온다.
 - 비밀번호 변경은 그 사용자의 **모든 refresh 토큰을 블랙리스트에 넣고** 현재 세션에는 새 refresh 쿠키를 준다(204). 비밀번호가 없는 구글 전용 계정은 `old_password` 없이 처음 비밀번호를 정할 수 있다.
 - 구글: `sub`가 일치하면 그 계정으로 로그인한다. 같은 email의 **로컬 계정이 이미 있고 연결돼 있지 않으면 자동으로 연결하지 않고 409**를 준다. 없으면 새로 만든다. username은 email 앞부분을 정규화하고 중복이면 숫자를 붙인다. 비밀번호는 `set_unusable_password()`로 둔다.
 
@@ -261,7 +279,7 @@ RecItem       {book: BookList, reason}
 | GET | /users/me/ | 🔐 | `Me`. 출석을 기록한다. |
 | PATCH | /users/me/ | 🔐 | {email?, bio?, favorite_category_ids?} → `Me` (username 변경 불가) |
 | DELETE | /users/me/ | 🔐 | {password} (구글 전용 계정은 {confirm: "탈퇴"}) → 204 |
-| GET | /users/ranking/ | 🔓 📄 | reputation 내림차순(동점은 가입이 빠른 순) `UserMini + reputation + is_following` |
+| GET | /users/ranking/ | 🔓 📄 | reputation 내림차순(동점은 가입이 빠른 순) `UserMini + reputation + is_following`. 비활성 계정과 운영자(`is_staff` 또는 `is_superuser`)는 빠진다 |
 | GET | /users/{username}/ | 🔓 | `UserPublic`. 없거나 비활성 계정이면 404 |
 | POST / DELETE | /users/{username}/follow/ | 🔐 | `{following: bool, followers_count}` (200, 멱등). 자기 자신이면 400 `cannot_follow_self`. 새 팔로우만 FOLLOW 알림 |
 | GET | /users/{username}/followers/ , /followings/ | 🔓 📄 | `UserMini + is_following`(보는 사람 기준), 최근 팔로우 순 |
@@ -319,6 +337,8 @@ wave 2 구현 노트(threads):
 | POST | /notifications/{id}/read/ | 🔐 본인 | 204 (남의 알림이면 404) |
 | POST | /notifications/read-all/ | 🔐 | 204 |
 
+- 좋아요·댓글 알림은 그 콘텐츠와 함께 지워진다. 댓글을 지우면(API·관리자·스레드 삭제 CASCADE·계정 삭제) 그 댓글의 `THREAD_COMMENT` 알림을, 스레드를 지우면 그 스레드의 `THREAD_LIKE`·`THREAD_COMMENT` 알림을 지운다. 계정을 지우면 그 계정의 글·댓글에 대한 알림과 그 계정이 누른 좋아요의 `THREAD_LIKE` 알림을 지운다. `FOLLOW`, `LEVEL_UP`, `BADGE_ACQUIRED`, `CONTENT_HIDDEN`은 그대로 둔다(FK는 SET_NULL).
+
 ### 4.7 모더레이션
 | Method | Path | 권한 | 비고 |
 |---|---|---|---|
@@ -331,8 +351,8 @@ wave 2 구현 노트(threads):
 | Method | Path | 권한 | 비고 |
 |---|---|---|---|
 | GET | /recommendations/options/ | 🔓 | `{categories: [CategoryOut], moods: [{value, label}], difficulties: [{value, label}]}`. value는 고정 영문 코드, label은 한국어 |
-| POST | /recommendations/ | 🔐 throttle ai | {category: id\|null, mood, difficulty, extra_request?(≤300자)} → 200 `{id, source: "AI"\|"FALLBACK", items: [RecItem](3개)}`. category를 생략하거나 null이면 전체 분야 |
-| GET | /recommendations/history/ | 🔐 📄 | `{id, params: {category, category_name, mood, difficulty, extra_request}, source, items: [RecItem + feedback: 1\|-1\|null], created_at}` |
+| POST | /recommendations/ | 🔐 throttle ai | {category: id\|null, mood, difficulty, extra_request?(≤300자)} → 200 `{id, source: "AI"\|"FALLBACK", fallback_reason, items: [RecItem](3개)}`. category를 생략하거나 null이면 전체 분야 |
+| GET | /recommendations/history/ | 🔐 📄 | `{id, params: {category, category_name, mood, difficulty, extra_request}, source, fallback_reason, items: [RecItem + feedback: 1\|-1\|null], created_at}` |
 | POST | /recommendations/{id}/feedback/ | 🔐 본인 로그 | {book_id, value: 1\|-1} → 204. (log, book, user) 기준 **upsert**라 👍→👎 전환도 204. 남의 로그·없는 로그 404, 로그에 없는 책 400 |
 | GET | /recommendations/for-you/ | 🔐 | 최대 12개 `[RecItem]` **일반 배열(페이지네이션 없음)** (LLM 미사용. reason은 템플릿 문장) |
 | GET | /recommendations/health/ | 👑 | `{vector_count, book_count, embedding_model, api_configured}` + `{collection, configured_embedding_model, chat_model, model_mismatch}` |
@@ -349,6 +369,14 @@ wave 2 구현 노트(threads):
 5. LLM이 3개를 고른다. 구조화 출력(pydantic)으로 받고, 후보 id만 허용한다.
 6. 다음 경우에는 **폴백**한다: 키 없음, 벡터 DB가 비어 있음, 타임아웃, 파싱 실패, 결과가 3개 미만. 폴백은 같은 카테고리에서 popularity와 customer_review_rank 순으로 채우며, `source`는 결과에 하나라도 폴백이 섞이면 `FALLBACK`이다.
 
+`fallback_reason` (POST 응답과 history 항목):
+- `null`: `source`가 `AI`.
+- `"not_configured"`: API 키 없음, 컬렉션 없음·비어 있음, 임베딩 모델 불일치, 제공자 인증 오류(401/403). 다시 시도해도 소용없다.
+- `"unavailable"`: 타임아웃, API 오류, 응답 파싱 실패·거절, AI가 고른 책이 하나도 후보에 없음, 예상 못 한 예외. 다시 시도하면 될 수 있다.
+- `"no_candidates"`: 제외(서재·스레드·👎·판본) 후 후보가 남지 않음.
+- `"partial"`: AI가 유효한 책을 1~2권만 골라 나머지를 폴백으로 채움(`source`는 지금처럼 `FALLBACK`).
+- 값은 마이그레이션 없이 `RecommendationLog.params["_fallback_reason"]`에 저장하고, history의 `params`에서는 이 키를 빼고 최상위 `fallback_reason`으로 준다. 이 값이 없던 예전 로그는 null이다.
+
 그 밖의 규칙:
 - similar와 for-you는 벡터 DB가 있으면 저장된 임베딩을 쓰고(LLM 미사용), 없으면 같은 카테고리 인기순으로 대체한다.
 - for-you의 사용자 취향 벡터는 READ·별점 4점 이상 책(가중치 2), READING·WISH 책(가중치 1), 작성한 스레드의 책 임베딩을 가중 평균해서 만든다. 데이터가 없으면 favorite_categories 인기순을 쓴다.
@@ -356,7 +384,8 @@ wave 2 구현 노트(threads):
 
 wave 2 구현 노트(recommendations):
 - 후보 정리는 서재 책뿐 아니라 **내가 스레드를 쓴 책, 👎 피드백한 책, 그 책들의 다른 판본**도 뺀다. 임베딩 모델이 컬렉션 메타데이터와 다를 때도 폴백한다(LLM·임베딩 호출 없음). 폴백이 카테고리에서 3권을 못 채우면 전체 인기순으로 넓힌다.
-- for-you 가중치: READ 또는 별점 4점 이상 2, READING·WISH·내 스레드·👍 피드백 1, 별점 1~2점은 취향 신호에서 제외. 결과마다 가장 가까운 씨앗 책 제목으로 이유를 만든다. 벡터가 없으면 내가 자주 담은 카테고리 → favorite_categories → 전체 인기순으로 채운다. 캐시 10분, 키에 서재·스레드·피드백·관심 장르 서명이 들어가서 바뀌면 바로 갱신된다.
+- for-you 가중치: READ 또는 별점 4점 이상 2, READING·WISH·내 스레드·👍 피드백 1, 별점 1~2점은 취향 신호에서 제외. 결과마다 가장 가까운 씨앗 책 제목으로 이유를 만든다. 벡터가 없으면 내가 자주 담은 카테고리 → favorite_categories → 전체 인기순으로 채운다. 캐시 10분(키 `rec:for-you:v2:…`), 키에 서재·스레드·피드백·관심 장르 서명이 들어가서 바뀌면 바로 갱신된다.
+- for-you 인기 도서의 reason은 카테고리를 어디서 얻었는지 말한다: 관심 장르(favorite_categories)에 든 카테고리면 "관심 분야로 고르신 {카테고리} 인기 도서", 서재(READ·별점·READING·WISH)에서 나온 카테고리면 "자주 담으신 {카테고리} 분야의 인기 도서예요.", 스레드·👍 피드백에서만 나온 카테고리면 "관심을 보이신 {카테고리} 분야의 인기 도서예요.", 전체 인기순(씨앗·관심 장르가 없는 첫 사용자, 그리고 남은 자리 채우기)은 "지금 많이 읽히는 책". 관심 장르이면서 서재에도 있는 카테고리는 관심 장르 문구를 쓴다.
 - similar는 API 키 없이 저장된 임베딩만 쓴다. 응답에 `Cache-Control: public, max-age=300`, 서버 캐시 1시간(폴백 결과는 10분).
 - 사용자 입력과 도서 텍스트는 프롬프트의 `<request>`·`<reader>`·`<candidates>` 블록 안에 JSON으로만 들어가고 `<`·`>`는 이스케이프한다. 확장 질의는 짧은 타임아웃(최대 10초)과 재시도 0회로 호출하고, 실패해도 템플릿 질의로 계속한다.
 
@@ -431,7 +460,7 @@ src/
 
 ### 6.3 개발 서버
 - `vite.config.js`의 server.proxy는 `/api`를 `http://127.0.0.1:8000`으로 보낸다. `VITE_API_BASE_URL`이 비어 있으면 같은 오리진으로 요청한다.
-- `VITE_GOOGLE_CLIENT_ID`가 없으면 구글 버튼을 숨긴다.
+- 구글 버튼은 `GET /api/v1/auth/config/`의 `google_client_id`로 정한다(null이면 숨긴다). 서버 설정과 어긋날 수 있는 `VITE_GOOGLE_CLIENT_ID`에 의존하지 않는다(§4.2).
 
 ### 6.4 디자인 토큰 (assets/styles/tokens.css)
 ```
@@ -485,6 +514,7 @@ src/
 - 마이그레이션: `accounts`는 `0001_initial` + `0002_initial`(Category M2M 순환 의존으로 makemigrations가 자동 분할), `gamification/0002_seed_badges`가 기본 배지 7개를 만든다.
 - `User.email`은 `blank=True`이고 대소문자 무시 unique 제약은 빈 문자열을 제외한다(`createsuperuser`·관리자 생성 호환). API 가입은 email을 필수로 받는다. `Book.publisher`, `Book.cover`도 `blank=True`(원본 데이터에 빈 값 존재, 500자 초과 표지 URL은 비운다).
 - 공통 예외: 도메인 오류는 `core.exceptions.ApiError(code, message, status_code=400, details=None)`, 409는 `Conflict`. unique `IntegrityError`는 409 `conflict`로 바뀐다.
+- 관리자(admin)도 서비스를 거친다: Thread·Comment·ThreadLike는 관리자에서 추가할 수 없고, 삭제(단건·"선택 삭제")는 `threads.services.delete_thread`/`delete_comment`/`unlike_thread`를 부른다. `user`·`book`·`thread`·`is_hidden`은 읽기 전용이다(숨김·해제는 모더레이션 API로만). User 삭제는 `accounts.services.delete_account`를 부른다. ReputationEvent는 추가·수정할 수 없고 삭제하면 `gamification.services.revoke`로 점수도 회수된다(사용자 삭제 시 CASCADE를 막지 않도록 삭제 권한은 유지). Book은 스레드가 있으면 PROTECT라 변경 없음.
 - 테스트 픽스처(`Back/conftest.py`): `api_client`, `user`, `other_user`, `staff_user`, `auth_client`(Bearer), `staff_client`, 헬퍼 `make_auth_client(user)`. 팩토리는 `core/testing/factories.py`(모든 모델, 기본 비밀번호 `DEFAULT_PASSWORD = "testpass123!"`).
 
 ### 8.1 wave 2 도서·서재 (books)
@@ -509,6 +539,7 @@ src/
   - WISH: `finished_at`을 함께 보내면 400이다. WISH로 바꾸면 저장된 `finished_at`을 지우고 `started_at`, `rating`은 유지한다.
   - READ → READING: `finished_at`과 `rating`을 유지한다(다시 읽기). 그래서 READING은 시작일이 예전 완료일보다 늦어도 된다.
   - 규칙 위반은 400 `validation_error`이고 `details`에 필드명이 들어간다.
+- 동시성: 같은 책을 처음 담는 요청 두 개가 겹치면 진 쪽의 `IntegrityError`(`unique_shelf_entry`)를 잡아 이긴 쪽 행에 대한 **수정으로 한 번 다시 적용**한다(409 대신 200). 멱등 upsert.
 - `DELETE /books/{id}/shelf/`: 서재에 없으면 404다. PUT과 DELETE 모두 `transaction.atomic` 안에서 `gamification.services.on_shelf_changed(user)`를 호출한다.
 - `GET /shelf/`, `GET /users/{username}/shelf/`: `?status=`는 빈 값이면 전체, 잘못된 값이면 400이다. 정렬은 updated_at ↓, id ↓이다. username은 `accounts.selectors.get_active_user_or_404`로 찾는다(정확히 일치하는 이름을 먼저 찾고, 없으면 대소문자를 무시한다. 비활성·없는 사용자는 404).
 - 인덱스: `books/0002_shelf_book_rating_index`가 ShelfEntry `(book, rating)` 인덱스를 추가한다. `with_book_stats`의 서재·별점 서브쿼리가 커버링 인덱스로 처리되어, 서재 6만 건·스레드 8천 건 기준 인기순 첫 페이지가 200ms에서 42ms로 줄었다.

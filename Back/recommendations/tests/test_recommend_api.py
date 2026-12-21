@@ -96,6 +96,8 @@ def test_ai_success_returns_three_items_and_writes_log(
     assert response.status_code == 200
     body = response.json()
     assert body["source"] == "AI"
+    assert body["fallback_reason"] is None
+    assert set(body) == {"id", "source", "fallback_reason", "items"}
     assert len(body["items"]) == 3
     for item in body["items"]:
         assert set(item["book"]) == BOOK_LIST_KEYS
@@ -114,6 +116,7 @@ def test_ai_success_returns_three_items_and_writes_log(
         "mood": "calm",
         "difficulty": "easy",
         "extra_request": "",
+        "_fallback_reason": None,
     }
     assert log.expanded_query.startswith("분야: 소설.")
     # no extra_request -> no expansion call; exactly one curator call
@@ -368,3 +371,92 @@ def test_ai_throttle_scope_is_applied(auth_client, catalog, monkeypatch):
     assert [r.status_code for r in statuses] == [200, 200, 429]
     assert statuses[2].json()["code"] == "throttled"
     assert RecommendationLog.objects.count() == 2
+
+
+# ---------------------------------------------------------------------------
+# fallback_reason (POST response + history)
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("scenario", "expected"),
+    [
+        ("no_key", "not_configured"),
+        ("empty_store", "not_configured"),
+        ("model_mismatch", "not_configured"),
+        ("auth_error", "not_configured"),
+        ("llm_timeout", "unavailable"),
+        ("llm_api_error", "unavailable"),
+        ("llm_parse_error", "unavailable"),
+        ("llm_refusal", "unavailable"),
+        ("llm_unexpected_error", "unavailable"),
+        ("embedding_timeout", "unavailable"),
+        ("no_valid_picks", "unavailable"),
+    ],
+)
+def test_fallback_reason(auth_client, catalog, index_books, fake_embedder, scenario, expected):
+    llm = FakeLLM()
+    embedder = fake_embedder
+    if scenario != "empty_store":
+        index_books()
+    if scenario == "no_key":
+        llm = None
+    elif scenario == "model_mismatch":
+        embedder = FakeEmbedder(model="another-embedding-model")
+    elif scenario == "auth_error":
+        llm = FakeLLM(error=AIServiceError(status_code=401))
+    elif scenario == "llm_timeout":
+        llm = FakeLLM(error=AITimeout())
+    elif scenario == "llm_api_error":
+        llm = FakeLLM(error=AIServiceError(status_code=500))
+    elif scenario == "llm_parse_error":
+        llm = FakeLLM(error=AIParseError())
+    elif scenario == "llm_refusal":
+        llm = FakeLLM(error=AIParseError("llm_refusal"))
+    elif scenario == "llm_unexpected_error":
+        llm = FakeLLM(error=RuntimeError("boom"))
+    elif scenario == "embedding_timeout":
+        embedder.error = AITimeout()
+    elif scenario == "no_valid_picks":
+        llm = FakeLLM(curator=lambda ids: [(999999, "없는 책")])
+
+    with override_clients(llm=llm, embedder=embedder):
+        body = auth_client.post(URL, payload(catalog), format="json").json()
+
+    assert body["source"] == "FALLBACK"
+    assert body["fallback_reason"] == expected
+    assert len(body["items"]) == 3
+
+
+def test_partial_ai_answer_is_topped_up(auth_client, catalog, index_books):
+    index_books()
+    llm = FakeLLM(curator=lambda ids: [(ids[0], "딱 한 권만 골랐어요")])
+    with override_clients(llm=llm):
+        body = auth_client.post(URL, payload(catalog), format="json").json()
+    assert body["source"] == "FALLBACK"
+    assert body["fallback_reason"] == "partial"
+    assert body["items"][0]["reason"] == "딱 한 권만 골랐어요"
+    assert len(body["items"]) == 3
+
+
+def test_no_candidates_left_after_exclusions(auth_client, user, catalog, index_books, fake_llm):
+    for book in catalog.novel_books + catalog.science_books:
+        ShelfEntryFactory(user=user, book=book)  # every indexed book is already on the shelf
+    index_books()
+    body = auth_client.post(URL, payload(catalog), format="json").json()
+    assert body["source"] == "FALLBACK"
+    assert body["fallback_reason"] == "no_candidates"
+
+
+def test_history_exposes_fallback_reason(auth_client, user, catalog, index_books, fake_llm):
+    index_books()
+    ai = auth_client.post(URL, payload(catalog), format="json").json()
+    with override_clients(llm=FakeLLM(error=AITimeout())):
+        fallback = auth_client.post(URL, payload(catalog), format="json").json()
+    old = RecommendationLogFactory(user=user, source=RecommendationLog.Source.FALLBACK)
+
+    results = auth_client.get(reverse("recommendations-history")).json()["results"]
+    by_id = {entry["id"]: entry for entry in results}
+
+    assert by_id[ai["id"]]["fallback_reason"] is None
+    assert by_id[fallback["id"]]["fallback_reason"] == "unavailable"
+    assert by_id[old.pk]["fallback_reason"] is None  # written before the reason was stored
+    assert "_fallback_reason" not in by_id[fallback["id"]]["params"]

@@ -14,12 +14,14 @@ Rules for ``upsert_shelf_entry`` (also documented in spec §8):
 
 Both functions run inside ``transaction.atomic`` and call
 ``gamification.services.on_shelf_changed(user)`` (READ_COUNT / RATING_COUNT badges).
+The upsert is idempotent under concurrency: when two first inserts race, the loser's
+``IntegrityError`` (``unique_shelf_entry``) is retried once as an update of the winner's row.
 """
 
 import logging
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from gamification.services import on_shelf_changed
@@ -89,8 +91,38 @@ def upsert_shelf_entry(
     if status == Status.WISH and finished_at not in (UNSET, None):
         raise ValidationError({"finished_at": [MSG_WISH_FINISHED]})
 
+    changes = {
+        "status": status,
+        "rating": rating,
+        "started_at": started_at,
+        "finished_at": finished_at,
+    }
+    try:
+        entry, created = _upsert(user, book, **changes)
+    except IntegrityError:
+        # a concurrent request created the entry between our lookup and insert: apply this
+        # request as an update of that row instead of answering 409
+        if not ShelfEntry.objects.filter(user=user, book=book).exists():
+            raise
+        entry, created = _upsert(user, book, **changes)
+
+    logger.debug(
+        "shelf %s user=%s book=%s status=%s",
+        "created" if created else "updated",
+        user.pk,
+        book.pk,
+        entry.status,
+    )
+    return entry, created
+
+
+def _locked_entry(user, book) -> ShelfEntry | None:
+    return ShelfEntry.objects.select_for_update().filter(user=user, book=book).first()
+
+
+def _upsert(user, book, *, status, rating, started_at, finished_at) -> tuple[ShelfEntry, bool]:
     with transaction.atomic():
-        entry = ShelfEntry.objects.select_for_update().filter(user=user, book=book).first()
+        entry = _locked_entry(user, book)
         created = entry is None
         if created:
             entry = ShelfEntry(user=user, book=book)
@@ -112,14 +144,6 @@ def upsert_shelf_entry(
         )
         entry.save()
         on_shelf_changed(user)
-
-    logger.debug(
-        "shelf %s user=%s book=%s status=%s",
-        "created" if created else "updated",
-        user.pk,
-        book.pk,
-        entry.status,
-    )
     return entry, created
 
 

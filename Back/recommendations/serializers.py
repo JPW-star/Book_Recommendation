@@ -6,11 +6,13 @@ from rest_framework import serializers
 
 from books.models import Category
 from books.serializers import BookListSerializer, CategoryOutSerializer
+from core.fields import IdField, IdRelatedField
 from core.utils import collapse_whitespace
 
 from . import conf
 from .datatypes import RecommendParams
 from .models import RecommendationFeedback, RecommendationLog
+from .services.recommend import FALLBACK_REASONS
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
@@ -27,7 +29,7 @@ class RecommendationOptionsSerializer(serializers.Serializer):
 
 
 class RecommendRequestSerializer(serializers.Serializer):
-    category = serializers.PrimaryKeyRelatedField(
+    category = IdRelatedField(
         queryset=Category.objects.all(),
         required=False,
         allow_null=True,
@@ -77,9 +79,24 @@ class RecItemSerializer(serializers.Serializer):
     reason = serializers.CharField(read_only=True)
 
 
+def _fallback_reason_field() -> serializers.ChoiceField:
+    return serializers.ChoiceField(
+        choices=list(FALLBACK_REASONS),
+        allow_null=True,
+        read_only=True,
+        help_text=(
+            "source가 AI면 null. not_configured: 키·컬렉션 없음/비어 있음/임베딩 모델 불일치 "
+            "(다시 시도해도 소용없음). unavailable: 시간 초과·API 오류·응답 해석 실패·예외 "
+            "(다시 시도하면 될 수 있음). no_candidates: 제외 후 남은 후보 없음. "
+            "partial: AI가 1~2권만 골라 나머지를 인기 도서로 채움"
+        ),
+    )
+
+
 class RecommendationOutSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     source = serializers.ChoiceField(choices=RecommendationLog.Source.choices, read_only=True)
+    fallback_reason = _fallback_reason_field()
     items = RecItemSerializer(many=True, read_only=True)
 
 
@@ -96,12 +113,13 @@ class RecommendationHistorySerializer(serializers.Serializer):
         help_text="{category, category_name, mood, difficulty, extra_request}",
     )
     source = serializers.CharField(read_only=True)
+    fallback_reason = _fallback_reason_field()
     items = HistoryItemSerializer(many=True, read_only=True)
     created_at = serializers.DateTimeField(read_only=True)
 
 
 class FeedbackRequestSerializer(serializers.Serializer):
-    book_id = serializers.IntegerField(min_value=1)
+    book_id = IdField()
     value = serializers.ChoiceField(
         choices=RecommendationFeedback.Value.choices,
         error_messages={"invalid_choice": "value는 1 또는 -1이어야 합니다."},

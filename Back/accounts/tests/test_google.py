@@ -1,9 +1,12 @@
+import base64
+import json
 from unittest import mock
 
 import pytest
 from django.urls import reverse
 from google.auth import exceptions as google_exceptions
 
+from accounts import google
 from accounts.models import User
 from accounts.services import generate_unique_username, normalize_username_base
 from core.testing.factories import GoogleUserFactory, UserFactory
@@ -24,7 +27,16 @@ def idinfo(**overrides):
     }
 
 
-def google_login(client, credential="fake-id-token"):
+def fake_jwt(kid="test-kid", alg="RS256"):
+    """Shaped like a signed JWT (the signature itself is checked by the mocked verifier)."""
+    header = base64.urlsafe_b64encode(json.dumps({"alg": alg, "kid": kid}).encode()).decode()
+    return f"{header.rstrip('=')}.eyJzdWIiOiIxIn0.c2ln"
+
+
+FAKE_CREDENTIAL = fake_jwt()
+
+
+def google_login(client, credential=FAKE_CREDENTIAL):
     return client.post(reverse("auth-google"), {"credential": credential}, format="json")
 
 
@@ -154,3 +166,126 @@ def test_generate_unique_username_respects_max_length():
 
 def test_generate_unique_username_avoids_reserved_names():
     assert generate_unique_username("admin") == "admin1"
+
+
+# ---------------------------------------------------------------------------
+# certificate transport: cached, short timeout, no fetch for junk credentials
+# ---------------------------------------------------------------------------
+class FakeCertsResponse:
+    def __init__(self, status=200, certs=None, max_age=300):
+        self.status = status
+        self.headers = {"cache-control": f"public, max-age={max_age}"}
+        self.data = json.dumps(certs if certs is not None else {"test-kid": "PEM"}).encode()
+
+
+class FakeInner:
+    """Stands in for google-auth's requests transport; records every network call."""
+
+    def __init__(self, *responses, error=None):
+        self.responses = list(responses) or [FakeCertsResponse()]
+        self.error = error
+        self.calls = []
+
+    def __call__(self, url, method="GET", body=None, headers=None, timeout=None, **kwargs):
+        self.calls.append({"url": url, "method": method, "timeout": timeout})
+        if self.error is not None:
+            raise self.error
+        return self.responses[min(len(self.calls), len(self.responses)) - 1]
+
+
+@pytest.fixture
+def certs(monkeypatch):
+    """Install a fresh caching transport over a fake network; verify() decodes nothing."""
+
+    def install(*responses, error=None, clock=None):
+        inner = FakeInner(*responses, error=error)
+        transport = google.CachingCertsRequest(inner=inner)
+        if clock is not None:
+            monkeypatch.setattr(transport, "_now", clock)
+        monkeypatch.setattr(google, "_transport", transport)
+        return inner
+
+    return install
+
+
+def fake_decode(credential, request, audience=None, clock_skew_in_seconds=0):
+    """Plays verify_oauth2_token: fetches the certs through ``request`` like the real one."""
+    response = request(google.CERTS_URL, method="GET")
+    if response.status != 200:
+        raise google_exceptions.TransportError("bad status")
+    return idinfo()
+
+
+@pytest.mark.parametrize(
+    "credential",
+    [
+        "fake-id-token",
+        "a.b",
+        "a..c",
+        fake_jwt(alg="HS256"),
+        "!!!.eyJ9.c2ln",
+        fake_jwt(kid=""),
+    ],
+)
+def test_junk_credentials_are_rejected_without_any_fetch(api_client, certs, credential):
+    inner = certs()
+    with mock.patch(VERIFY, side_effect=fake_decode) as verify:
+        response = google_login(api_client, credential=credential)
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_google_token"
+    assert inner.calls == []
+    verify.assert_not_called()
+
+
+def test_certificates_are_fetched_once_and_reused(api_client, certs):
+    inner = certs()
+    with mock.patch(VERIFY, side_effect=fake_decode):
+        assert google_login(api_client).status_code == 200
+        assert google_login(api_client).status_code == 200
+        assert google_login(api_client).status_code == 200
+    assert len(inner.calls) == 1
+    assert inner.calls[0]["url"] == google.CERTS_URL
+    assert inner.calls[0]["timeout"] == 5
+
+
+def test_certificates_are_refetched_after_max_age(api_client, certs):
+    now = [1000.0]
+    inner = certs(FakeCertsResponse(max_age=60), clock=lambda: now[0])
+    with mock.patch(VERIFY, side_effect=fake_decode):
+        google_login(api_client)
+        now[0] += 59
+        google_login(api_client)
+        now[0] += 2
+        google_login(api_client)
+    assert len(inner.calls) == 2
+
+
+def test_unknown_key_id_refetches_at_most_once_a_minute(api_client, certs):
+    now = [1000.0]
+    inner = certs(clock=lambda: now[0])
+    rotated = fake_jwt(kid="new-kid")
+    with mock.patch(VERIFY, side_effect=fake_decode):
+        google_login(api_client)  # caches {"test-kid"}
+        google_login(api_client, credential=rotated)  # fetched just now: no refetch
+        assert len(inner.calls) == 1
+        now[0] += 61
+        google_login(api_client, credential=rotated)
+        google_login(api_client, credential=rotated)
+    assert len(inner.calls) == 2
+
+
+def test_network_failure_is_503_and_not_cached(api_client, certs):
+    inner = certs(error=google_exceptions.TransportError("timed out"))
+    with mock.patch(VERIFY, side_effect=fake_decode):
+        first = google_login(api_client)
+        second = google_login(api_client)
+    assert first.status_code == second.status_code == 503
+    assert first.json()["code"] == "google_unavailable"
+    assert len(inner.calls) == 2  # a failure is retried on the next sign-in
+
+
+def test_bad_status_from_google_is_503(api_client, certs):
+    certs(FakeCertsResponse(status=500))
+    with mock.patch(VERIFY, side_effect=fake_decode):
+        response = google_login(api_client)
+    assert response.status_code == 503

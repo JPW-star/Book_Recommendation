@@ -25,6 +25,7 @@ REST_FRAMEWORK = {
         "anon": "10000/min",
         "user": "10000/min",
         "login": "10000/min",
+        "login_failure": "10000/min",
         "register": "10000/min",
         "ai": "10000/min",
     },

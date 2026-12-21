@@ -153,9 +153,16 @@ def _code_for(exc: exceptions.APIException) -> str:
     return _DRF_CODE_MAP.get(code, code)
 
 
+# framework errors whose detail is generated from the request (parser internals such as
+# "JSON parse error - Expecting property name ...", the client's media type): never echoed
+_FIXED_MESSAGE_ERRORS = (exceptions.ParseError, exceptions.UnsupportedMediaType)
+
+
 def _message_for(exc: exceptions.APIException, code: str) -> str:
     if isinstance(exc, ApiError):
         return str(exc.detail)
+    if isinstance(exc, _FIXED_MESSAGE_ERRORS):
+        return DEFAULT_MESSAGES.get(code) or DEFAULT_MESSAGES["validation_error"]
     if isinstance(exc, exceptions.Throttled):
         wait = exc.wait
         if wait:

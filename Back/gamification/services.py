@@ -10,16 +10,18 @@ Rules
 * Badges are evaluated after relevant actions and are never taken away.
 * No Django signals: views call the ``on_*`` hooks explicitly, inside their transaction.
 
-Delete hooks (``on_thread_deleted`` / ``on_comment_deleted``) must be called **before** the
-row is deleted, because they need the primary key and (for threads) the related comments/likes.
+Delete hooks (``on_thread_deleted`` / ``on_comment_deleted`` / ``on_account_deleted``) must be
+called **before** the row is deleted, because they need the primary key and the related rows
+that cascade away with it.
 """
 
 import logging
 from collections import defaultdict
 from collections.abc import Iterable
+from itertools import batched
 
 from django.db import transaction
-from django.db.models import F, Sum, Value
+from django.db.models import F, Q, Value
 from django.db.models.functions import Greatest
 from django.utils import timezone
 
@@ -61,6 +63,7 @@ _RULES_BY_KIND = {
 }
 
 _LIKE_ID_FACTOR = 10**10
+_IN_CHUNK = 500  # keeps IN (...) lists far below SQLite's bound-parameter limit
 
 
 def like_object_id(thread_id: int, liker_id: int) -> int:
@@ -105,27 +108,35 @@ def award(user, kind: str, object_id: int | None, points: int) -> None:
 def revoke(user, kind: str, object_id: int | None) -> None:
     """Delete the ledger event (if any) and take its points back. Rank never goes down."""
     with transaction.atomic():
-        event = (
-            ReputationEvent.objects.select_for_update()
-            .filter(user_id=user.pk, kind=kind, object_id=object_id)
-            .first()
+        _revoke_events(
+            ReputationEvent.objects.filter(user_id=user.pk, kind=kind, object_id=object_id)
         )
-        if event is None:
-            return
-        event.delete()
-        _subtract_points({user.pk: event.points})
         _sync_user(user)
 
 
-def _revoke_events(events) -> None:
-    """Bulk revoke: delete ``events`` (a queryset) and subtract points per user."""
-    totals = defaultdict(int)
-    for row in events.order_by().values("user_id").annotate(total=Sum("points")):
-        totals[row["user_id"]] += row["total"] or 0
-    if not totals:
-        return
-    events.delete()
-    _subtract_points(totals)
+def _revoke_events(events) -> int:
+    """Bulk revoke: delete the rows of ``events`` (a queryset) and take their points back.
+
+    Points are subtracted only for rows this call actually deleted: the rows are locked and
+    read first, then deleted by primary key per ``(user, points)`` group, and each group's
+    delete count says how many of its points to take back. A concurrent or repeated revoke of
+    the same events therefore never subtracts twice. Returns the number of deleted rows.
+    """
+    with transaction.atomic():
+        rows = list(events.select_for_update().values_list("pk", "user_id", "points"))
+        if not rows:
+            return 0
+        groups: dict[tuple[int, int], list[int]] = defaultdict(list)
+        for pk, user_id, points in rows:
+            groups[(user_id, points)].append(pk)
+        totals: dict[int, int] = defaultdict(int)
+        removed = 0
+        for (user_id, points), pks in groups.items():
+            deleted, _ = ReputationEvent.objects.filter(pk__in=pks).delete()
+            totals[user_id] += deleted * points
+            removed += deleted
+        _subtract_points(totals)
+    return removed
 
 
 def _subtract_points(points_by_user: dict[int, int]) -> None:
@@ -241,31 +252,28 @@ def on_thread_created(thread) -> None:
 def on_thread_deleted(thread) -> None:
     """Revoke the thread's points, its received likes, and its comments' points.
 
-    Call BEFORE ``thread.delete()`` (comments/likes cascade with it).
+    Call BEFORE ``thread.delete()`` (comments cascade with it). Received likes are found by
+    their ledger key range (``like_object_id(thread, *)``), not through ``ThreadLike`` rows,
+    so likes whose row already vanished (e.g. the liker's account was deleted) are revoked too.
     """
     thread_id = _require_pk(thread, "on_thread_deleted")
+    owner_id = thread.user_id
     with transaction.atomic():
-        liker_ids = list(
-            ThreadLike.objects.filter(thread_id=thread_id).values_list("user_id", flat=True)
-        )
-        comment_ids = list(Comment.objects.filter(thread_id=thread_id).values_list("pk", flat=True))
-
-        events = ReputationEvent.objects.filter(
-            user_id=thread.user_id, kind=Kind.THREAD, object_id=thread_id
-        )
-        _revoke_events(events)
-        if liker_ids:
-            _revoke_events(
-                ReputationEvent.objects.filter(
-                    user_id=thread.user_id,
+        _revoke_events(
+            ReputationEvent.objects.filter(
+                Q(user_id=owner_id, kind=Kind.THREAD, object_id=thread_id)
+                | Q(
+                    user_id=owner_id,
                     kind=Kind.LIKE_RECEIVED,
-                    object_id__in=[like_object_id(thread_id, uid) for uid in liker_ids],
+                    object_id__gte=thread_id * _LIKE_ID_FACTOR,
+                    object_id__lt=(thread_id + 1) * _LIKE_ID_FACTOR,
+                )
+                | Q(
+                    kind=Kind.COMMENT,
+                    object_id__in=Comment.objects.filter(thread_id=thread_id).values("pk"),
                 )
             )
-        if comment_ids:
-            _revoke_events(
-                ReputationEvent.objects.filter(kind=Kind.COMMENT, object_id__in=comment_ids)
-            )
+        )
         _sync_user(thread.user)
 
 
@@ -298,6 +306,34 @@ def on_thread_unliked(thread, liker) -> None:
     if liker.pk == thread.user_id:
         return
     revoke(thread.user, Kind.LIKE_RECEIVED, like_object_id(thread.pk, liker.pk))
+
+
+def on_account_deleted(user) -> None:
+    """Take back every point other users got through ``user``'s content and likes.
+
+    Call BEFORE ``user.delete()`` (threads, comments and likes cascade with the account):
+
+    * each of the user's threads goes through ``on_thread_deleted`` (row-locked), which also
+      revokes the COMMENT points of everyone who commented on it;
+    * the LIKE_RECEIVED points the user's likes gave to other authors are revoked (what
+      ``on_thread_unliked`` would do for each like).
+
+    The user's own events (their threads, comments, attendance, received likes) cascade with the
+    account; nobody else's points depend on the user's comments.
+    """
+    user_id = _require_pk(user, "on_account_deleted")
+    with transaction.atomic():
+        threads = Thread.objects.select_for_update(of=("self",)).filter(user_id=user_id)
+        for thread in threads.select_related("user").order_by("pk"):
+            on_thread_deleted(thread)
+        liked = ThreadLike.objects.filter(user_id=user_id).values_list("thread_id", flat=True)
+        object_ids = [like_object_id(thread_id, user_id) for thread_id in liked]
+        for chunk in batched(object_ids, _IN_CHUNK):
+            _revoke_events(
+                ReputationEvent.objects.filter(
+                    kind=Kind.LIKE_RECEIVED, object_id__in=chunk
+                ).exclude(user_id=user_id)
+            )
 
 
 def on_follow(follower, following) -> None:

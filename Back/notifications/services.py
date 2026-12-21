@@ -2,7 +2,10 @@
 
 import logging
 
+from django.db.models import Q
 from django.http import Http404
+
+from threads.models import Comment, Thread
 
 from .models import Notification
 
@@ -58,6 +61,48 @@ def notify(
         comment=comment,
         payload=payload or {},
     )
+
+
+# notifications that are about a thread's likes/comments (deleted together with that content);
+# FOLLOW, LEVEL_UP, BADGE_ACQUIRED and CONTENT_HIDDEN are never removed this way
+_CONTENT_TYPES = (Notification.Type.THREAD_LIKE, Notification.Type.THREAD_COMMENT)
+
+
+def delete_for_threads(thread_ids) -> int:
+    """Delete THREAD_LIKE / THREAD_COMMENT notifications about these threads.
+
+    ``thread_ids``: ids or a ``values("pk")`` queryset. Call before the threads are deleted
+    (the FK is SET_NULL, so afterwards the rows can no longer be found).
+    """
+    deleted, _ = Notification.objects.filter(
+        type__in=_CONTENT_TYPES, thread_id__in=thread_ids
+    ).delete()
+    return deleted
+
+
+def delete_for_comments(comment_ids) -> int:
+    """Delete THREAD_COMMENT notifications about these comments (call before deleting them)."""
+    deleted, _ = Notification.objects.filter(
+        type=Notification.Type.THREAD_COMMENT, comment_id__in=comment_ids
+    ).delete()
+    return deleted
+
+
+def delete_for_account(user) -> int:
+    """Before an account is deleted: drop the like/comment notifications its content caused.
+
+    Covers notifications about the account's threads, its comments, and the likes it gave
+    (those rows cascade with the account). Notifications it *received* cascade on their own.
+    """
+    deleted, _ = Notification.objects.filter(
+        Q(type__in=_CONTENT_TYPES, thread_id__in=Thread.objects.filter(user=user).values("pk"))
+        | Q(
+            type=Notification.Type.THREAD_COMMENT,
+            comment_id__in=Comment.objects.filter(user=user).values("pk"),
+        )
+        | Q(type=Notification.Type.THREAD_LIKE, actor=user)
+    ).delete()
+    return deleted
 
 
 def mark_read(user, notification_id: int) -> None:

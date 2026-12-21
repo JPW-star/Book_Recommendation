@@ -1,5 +1,6 @@
 import pytest
 from django.conf import settings
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -191,12 +192,14 @@ class TestRefreshAndLogout:
         second = assert_refresh_cookie(response)
         assert second != first
 
-        # the old refresh token is blacklisted after rotation
+        # the old refresh token is blacklisted after rotation; once its grace window is over
+        # a replay is 401 but leaves the cookie alone (the browser may hold a newer one)
+        cache.clear()
         client.cookies[COOKIE] = first
         replay = client.post(reverse("auth-token-refresh"))
         assert replay.status_code == 401
         assert replay.json()["code"] == "token_not_valid"
-        assert_cookie_cleared(replay)
+        assert COOKIE not in replay.cookies
 
     def test_new_access_token_authenticates(self, user):
         client, _ = self._signed_in_client(user)

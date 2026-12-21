@@ -118,9 +118,12 @@ def badge_board(user: User) -> list[Badge]:
 # lists
 # ---------------------------------------------------------------------------
 def ranking_queryset(viewer=None):
-    """Active users by reputation (desc); ties: earlier ``date_joined`` first, then id."""
+    """Active non-staff users by reputation (desc); ties: earlier ``date_joined``, then id.
+
+    Staff and superusers (operators, usually 0 points) are not ranked.
+    """
     qs = (
-        User.objects.filter(is_active=True)
+        User.objects.filter(is_active=True, is_staff=False, is_superuser=False)
         .only("id", "username", "rank", "reputation", "date_joined")
         .order_by("-reputation", "date_joined", "pk")
     )

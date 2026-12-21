@@ -9,6 +9,7 @@ from rest_framework import serializers
 
 from books.models import Category
 from books.serializers import CategoryOutSerializer, CategoryRefSerializer
+from core.fields import IdRelatedField
 from gamification.serializers import BadgeOutSerializer
 
 from .models import User
@@ -198,7 +199,7 @@ def _run_password_validators(password: str, user: User, field: str) -> None:
 class MeUpdateSerializer(serializers.ModelSerializer):
     """PATCH /users/me/ — ``{email?, bio?, favorite_category_ids?}``. Username is immutable."""
 
-    favorite_category_ids = serializers.PrimaryKeyRelatedField(
+    favorite_category_ids = IdRelatedField(
         source="favorite_categories",
         queryset=Category.objects.all(),
         many=True,

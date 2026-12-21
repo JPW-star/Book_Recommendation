@@ -11,6 +11,7 @@ auth_urlpatterns = [
     path("logout/", views.LogoutView.as_view(), name="auth-logout"),
     path("google/", views.GoogleLoginView.as_view(), name="auth-google"),
     path("password/change/", views.PasswordChangeView.as_view(), name="auth-password-change"),
+    path("config/", views.AuthConfigView.as_view(), name="auth-config"),
 ]
 
 # Fixed paths (me/, ranking/) must stay above the "<str:username>/..." routes.

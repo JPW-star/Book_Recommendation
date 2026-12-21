@@ -10,6 +10,8 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from rest_framework import serializers
 
+from core.fields import IdField
+
 from .models import Book, Category, ShelfEntry
 from .selectors import BOOK_ORDERINGS, DEFAULT_BOOK_ORDERING, RATING_VALUES
 
@@ -150,11 +152,14 @@ class BookListQuerySerializer(serializers.Serializer):
         max_length=100,
         help_text="제목·저자·출판사 부분 일치. 공백으로 나눈 단어를 모두 포함하는 책(최대 5단어).",
     )
-    category = serializers.IntegerField(
+    category = IdField(
         required=False,
-        min_value=1,
         help_text="카테고리 id",
-        error_messages={"invalid": "카테고리는 숫자 id여야 합니다."},
+        error_messages={
+            "invalid": "카테고리는 숫자 id여야 합니다.",
+            "min_value": "존재하지 않는 카테고리입니다.",
+            "max_value": "존재하지 않는 카테고리입니다.",
+        },
     )
     ordering = serializers.ChoiceField(
         choices=list(BOOK_ORDERINGS),

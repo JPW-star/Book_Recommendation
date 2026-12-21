@@ -160,6 +160,13 @@ CACHES = {
 # ---------------------------------------------------------------------------
 # REST framework / auth
 # ---------------------------------------------------------------------------
+# Trusted reverse proxies in front of Django. Throttles identify clients by IP: with 0 they use
+# REMOTE_ADDR and ignore X-Forwarded-For (a client could forge it); behind N proxies that each
+# append to X-Forwarded-For (e.g. one nginx: 1) they use the N-th address from the right.
+NUM_PROXIES = env_int("DJANGO_NUM_PROXIES", 0)
+if NUM_PROXIES < 0:
+    raise ImproperlyConfigured("DJANGO_NUM_PROXIES must be 0 or greater")
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -183,9 +190,11 @@ REST_FRAMEWORK = {
         "anon": "60/min",
         "user": "120/min",
         "login": "10/min",
+        "login_failure": "10/hour",  # per username, failed attempts only (core.throttles)
         "register": "5/hour",
         "ai": "20/hour",
     },
+    "NUM_PROXIES": NUM_PROXIES,
     "EXCEPTION_HANDLER": "core.exceptions.handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "TEST_REQUEST_DEFAULT_FORMAT": "json",

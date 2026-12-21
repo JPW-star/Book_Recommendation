@@ -5,8 +5,10 @@
 
 import logging
 
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
+from django.utils.cache import patch_cache_control
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -20,7 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.exceptions import ApiError, error_response
-from core.throttles import LoginRateThrottle, RegisterRateThrottle
+from core.throttles import LoginFailureThrottle, LoginRateThrottle, RegisterRateThrottle
 from gamification.services import record_attendance
 
 from . import google
@@ -109,16 +111,25 @@ class RegisterView(_PublicAuthView):
 
 
 class LoginView(_PublicAuthView):
+    """Per-IP ``login`` throttle plus a per-username budget of failed attempts."""
+
     throttle_classes = [LoginRateThrottle]
 
     @extend_schema(
         request=LoginSerializer,
-        responses={200: _AuthOut, 401: OpenApiResponse(description="invalid_credentials")},
+        responses={
+            200: _AuthOut,
+            401: OpenApiResponse(description="invalid_credentials"),
+            429: OpenApiResponse(description="throttled (IP 또는 아이디별 로그인 실패 한도)"),
+        },
     )
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         username = serializer.validated_data["username"].strip()
+        failures = LoginFailureThrottle(username)
+        if not failures.allow_request(request, self):
+            self.throttled(request, failures.wait())
         # usernames are unique case-insensitively, so accept any casing
         canonical = (
             User.objects.filter(username__iexact=username)
@@ -130,12 +141,13 @@ class LoginView(_PublicAuthView):
             username=canonical or username,
             password=serializer.validated_data["password"],
         )
-        if user is None:
+        if user is None:  # the reserved attempt stays counted as a failure
             raise ApiError(
                 "invalid_credentials",
                 "아이디 또는 비밀번호가 올바르지 않습니다.",
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
+        failures.release()
         _mark_signed_in(user)
         return _signed_in_response(user)
 
@@ -145,13 +157,16 @@ class TokenRefreshView(_PublicAuthView):
     def post(self, request):
         try:
             _user, pair = rotate_refresh(get_refresh_cookie(request))
-        except RefreshFailed:
+        except RefreshFailed as exc:
             response = error_response(
                 "token_not_valid",
                 "로그인이 만료되었습니다. 다시 로그인해 주세요.",
                 status.HTTP_401_UNAUTHORIZED,
             )
-            clear_refresh_cookie(response)
+            # an already-rotated token keeps the cookie: a concurrent refresh may have just set
+            # a newer one in the browser, and deleting it would log every tab out
+            if exc.clear_cookie:
+                clear_refresh_cookie(response)
             return response
         response = Response({"access": pair.access})
         set_refresh_cookie(response, pair.refresh)
@@ -208,6 +223,33 @@ class GoogleLoginView(_PublicAuthView):
         user, created = google_sign_in(identity)
         _mark_signed_in(user)
         return _signed_in_response(user, extra={"created": created})
+
+
+class AuthConfigView(_PublicAuthView):
+    """GET /auth/config/ — public sign-in settings for the frontend.
+
+    ``google_client_id`` is null when Google sign-in is not configured on the server (the
+    frontend hides the Google button then). A client id is public, not a secret. Not throttled
+    (a constant answer, cacheable for 5 minutes) so it never eats the anon budget.
+    """
+
+    throttle_classes: list = []
+    CACHE_SECONDS = 300
+
+    @extend_schema(
+        responses=inline_serializer(
+            "AuthConfig",
+            fields={
+                "google_client_id": serializers.CharField(
+                    allow_null=True, help_text="구글 OAuth client ID. 설정되지 않았으면 null"
+                )
+            },
+        )
+    )
+    def get(self, request):
+        response = Response({"google_client_id": settings.GOOGLE_CLIENT_ID or None})
+        patch_cache_control(response, public=True, max_age=self.CACHE_SECONDS)
+        return response
 
 
 class PasswordChangeView(APIView):

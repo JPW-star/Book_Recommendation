@@ -215,6 +215,17 @@ class TestRanking:
             "is_following": False,
         }
 
+    def test_staff_and_superusers_are_not_ranked(self, api_client):
+        UserFactory(username="reader", reputation=3)
+        UserFactory(username="operator", reputation=0, is_staff=True)
+        UserFactory(username="boss", reputation=999, is_staff=True, is_superuser=True)
+        UserFactory(username="root_only", reputation=500, is_superuser=True)
+
+        response = api_client.get(self.url)
+
+        assert response.json()["count"] == 1
+        assert usernames(response) == ["reader"]
+
     def test_is_following_for_logged_in_viewer(self, auth_client, user):
         followed = UserFactory(reputation=10)
         UserFactory(reputation=5)

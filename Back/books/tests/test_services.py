@@ -166,3 +166,43 @@ def test_hook_runs_inside_the_transaction(user, book, hook):
     with pytest.raises(RuntimeError):
         services.upsert_shelf_entry(user, book, status=Status.READ)
     assert not ShelfEntry.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# concurrent first insert
+# ---------------------------------------------------------------------------
+def test_racing_first_insert_becomes_an_update(user, book, monkeypatch):
+    """The loser of two simultaneous first PUTs updates the winner's row instead of 409."""
+    winner = ShelfEntryFactory(user=user, book=book, status=Status.WISH, rating=4)
+    real_lookup = services._locked_entry
+    calls = []
+
+    def lookup_before_the_winner_committed(*args):
+        calls.append(args)
+        return None if len(calls) == 1 else real_lookup(*args)
+
+    monkeypatch.setattr(services, "_locked_entry", lookup_before_the_winner_committed)
+
+    entry, created = services.upsert_shelf_entry(user, book, status=Status.READING)
+
+    assert created is False
+    assert entry.pk == winner.pk
+    assert entry.status == Status.READING
+    assert entry.rating == 4  # unsent fields keep the stored value
+    assert ShelfEntry.objects.filter(user=user, book=book).count() == 1
+    assert len(calls) == 2
+
+
+def test_racing_insert_over_the_api_is_not_409(auth_client, user, book, monkeypatch):
+    ShelfEntryFactory(user=user, book=book, status=Status.WISH)
+    real_lookup = services._locked_entry
+    calls = []
+
+    def stale(*args):
+        calls.append(args)
+        return None if len(calls) == 1 else real_lookup(*args)
+
+    monkeypatch.setattr(services, "_locked_entry", stale)
+    response = auth_client.put(f"/api/v1/books/{book.pk}/shelf/", {"status": "READ"})
+    assert response.status_code == 200
+    assert response.json()["status"] == "READ"

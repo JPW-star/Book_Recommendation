@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.selectors import get_active_user_or_404
+from core.fields import IdField
 
 from . import services
 from .models import Comment, Thread
@@ -49,7 +50,7 @@ _USERNAME = OpenApiParameter("username", str, OpenApiParameter.PATH, description
 class ThreadListQuerySerializer(serializers.Serializer):
     """Query parameters of ``GET /threads/`` (empty values are ignored)."""
 
-    book = serializers.IntegerField(required=False, min_value=1, help_text="도서 id")
+    book = IdField(required=False, help_text="도서 id")
     user = serializers.CharField(required=False, max_length=150, help_text="작성자 username")
     feed = serializers.ChoiceField(
         choices=[FEED_FOLLOWING],

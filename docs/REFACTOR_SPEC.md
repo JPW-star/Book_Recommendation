@@ -353,16 +353,21 @@ src/
   stores/         auth.js(accessToken 메모리, me, bootstrap/login/logout/refresh) notifications.js(unread count, 폴링 60s)
                   books.js(categories 캐시) ui.js(toast 큐, confirm)
   composables/    useAsync usePaginatedList useInfiniteScroll useToast useConfirm useClickOutside
-                  useGoogleSignIn useRequireAuth useUnsavedChangesGuard
+                  useGoogleSignIn useRequireAuth useUnsavedChangesGuard useDocumentTitle
   router/         index.js (lazy import, meta: requiresAuth / guestOnly / staffOnly / title)
   components/
     common/       BaseButton BaseModal ConfirmDialog ToastHost Spinner Skeleton EmptyState FormField
-                  Chip TabNav PageHeader Pagination StarRating UserAvatar BookCover
-    layout/       AppHeader(검색·내비·NotificationBell 슬롯·UserMenu·MobileNav) AppFooter PageShell
+                  Chip TabNav PageHeader Pagination StarRating UserAvatar BookCover AppIcon
+    layout/       AppHeader AppFooter PageShell AppLogo HeaderSearch NotificationBell UserMenu MobileNav
+                  navLinks.js
     book/ thread/ comment/ profile/ ai/ auth/ moderation/ notification/ shelf/
   views/          home/ books/ threads/ profile/ auth/ settings/ ai/ notifications/ admin/ errors/
   assets/styles/  tokens.css base.css utilities.css
-  utils/          format.js(date, relative, truncate, number) constants.js(SHELF_STATUS, RANKS, REPORT_REASONS)
+  assets/images/badges/  (기존 배지 PNG)
+  utils/          format.js(date, relative, truncate, number, rating) constants.js(SHELF_STATUS, RANKS,
+                  REPORT_REASONS, NOTIFICATION_TYPES, BOOK_ORDERING, MOODS/DIFFICULTIES 폴백, LIMITS)
+                  redirect.js(safeRedirect) dom.js(포커스·스크롤 잠금·레이어 스택)
+  test/           mockAdapter.js (axios 어댑터 목)
 ```
 
 ### 6.1 인증 흐름
@@ -417,6 +422,22 @@ src/
 - 브레이크포인트는 480, 768, 1024, 1200이다. 텍스트에 `--garden-400` 이하의 연한 색을 쓰지 않는다(WCAG AA).
 - `:focus-visible`에는 `box-shadow: var(--focus-ring)`을 적용한다. `prefers-reduced-motion`이면 애니메이션을 끈다. `<html lang="ko">`
 - `alert`과 `confirm`은 쓰지 않는다. useToast와 useConfirm을 쓴다.
+- **확장 토큰**(위 목록에 더해 tokens.css 하단에 둔다. 모두 흰 배경 대비를 확인한 값이다):
+  `--border-strong`(폼 컨트롤 테두리, 3:1 이상 = garden-400), `--success`, `--success-soft`, `--info-soft`,
+  `--warning-text`(#92400e), `--danger-strong`(#b91c1c), `--overlay`, `--header-bg`,
+  랭크 색 `--rank-r1`(#8b5e34) `--rank-r2`(#4d7c0f) `--rank-r3`(garden-600) `--rank-r4`(#be185d) `--rank-r5`(#c2410c),
+  아바타 배경 `--avatar-1..8`(흰 글자 4.5:1 이상)
+
+### 6.5 프론트 공통 규약 (wave 1 기반 구현)
+- **라우트 이름**: home, books, bookDetail, threadCreate, threads, threadDetail, threadEdit, profile, ranking, ai,
+  notifications, settings, signin, signup, adminReports, notFound. 링크는 이름으로 만든다(`{ name: 'bookDetail', params: { id } }`).
+  `:id`는 숫자만 매칭하고 props로 Number를 넘긴다(ThreadFormView는 `{bookId, threadId, mode}`, ProfileView는 `{username}`).
+- 헤더 높이만큼의 오프셋은 App.vue의 `<main>`이 처리한다. `PageShell`은 컨테이너 폭과 위아래 여백만 담당한다.
+- 경로가 바뀌면 `<main>`으로 포커스를 옮긴다(스크린리더 페이지 전환 안내). 같은 경로에서 쿼리만 바뀌면 스크롤을 유지한다.
+- 에러는 모두 `ApiError {status, code, message, details}`로 정규화된다. 폼 필드 에러는 `getFieldErrors(err)`로 `{field: msg}`를 얻는다.
+- 스토어는 alert·router를 쓰지 않는다. 화면이 `useToast()`/`useConfirm()`과 router를 쓴다.
+- 로그인 필요 동작은 `useRequireAuth().requireAuth()`, 로그인 후 복귀는 `safeRedirect(route.query.redirect)`.
+- 목록은 `usePaginatedList(fetcher, { params, mode })`. 무한 스크롤은 `useInfiniteScroll(sentinelRef, list.loadMore, { enabled })`.
 
 ## 7. 테스트·도구
 - 백엔드: pytest, pytest-django, factory-boy. 테스트는 앱마다 `tests/` 디렉토리에 둔다. 버그 회귀 테스트는 필수다(비밀번호 평문 저장, 스레드 수정 500, 프로필 이메일 노출, 평판 무한 획득, 출석 UTC 기준, fixture 로드 시 시그널 작동).

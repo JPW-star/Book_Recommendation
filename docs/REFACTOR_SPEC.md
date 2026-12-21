@@ -303,6 +303,14 @@ RecItem       {book: BookList, reason}
 
 숨김 처리(`is_hidden`)된 스레드·댓글은 목록에서 빠지고, 상세 조회하면 404다(staff는 예외).
 
+wave 2 구현 노트(threads):
+- staff 응답에만 ThreadList·ThreadDetail·CommentOut에 `is_hidden`이 추가된다. `comment_count`는 숨김 댓글을 뺀 수다.
+- `/threads/top/`은 최근 30일에 작성된 글을 좋아요 수, 최신순으로 고르고, 5개가 안 되면 전체 기간 인기글로 채운다.
+- PATCH 본문에 `book`이 있으면 400(`details.book`). PUT은 405. `read_date`는 미래 불가, `null`로 지울 수 있다.
+- 좋아요 취소(DELETE /like/)도 `200 {liked: false, like_count}`를 준다. 목록의 빈 쿼리 값(`?search=`)은 무시하고, 잘못된 `ordering`/`feed`는 400.
+- `/users/{username}/threads/`는 프로필과 같은 조회(`get_active_user_or_404`: 활성 사용자, 정확히 일치 후 대소문자 무시)로 404를 판단한다. `GET /threads/?user=`는 대소문자 무시 일치다.
+- `/comments/{id}/`는 PATCH·DELETE만 받는다(GET 405).
+
 ### 4.6 알림 `/notifications/`
 | Method | Path | 권한 | 비고 |
 |---|---|---|---|
@@ -314,10 +322,10 @@ RecItem       {book: BookList, reason}
 ### 4.7 모더레이션
 | Method | Path | 권한 | 비고 |
 |---|---|---|---|
-| POST | /reports/ | 🔐 | {target_type: "thread"\|"comment", target_id, reason, detail?} → 201. 중복이면 409. 자기 글은 400 |
-| GET | /moderation/reports/?status= | 👑 📄 | `{id, target_type, target: {id, title|content 앞부분, user: UserMini, is_hidden}, reason, detail, reporter: UserMini, status, created_at, report_count}` |
-| POST | /moderation/reports/{id}/resolve/ | 👑 | {action: "hide"\|"dismiss"} → 200. hide면 대상을 숨기고 같은 대상의 PENDING 신고를 모두 RESOLVED로 바꾸며 작성자에게 CONTENT_HIDDEN 알림을 보낸다 |
-| POST | /moderation/{thread\|comment}/{id}/unhide/ | 👑 | 숨김 해제 |
+| POST | /reports/ | 🔐 | {target_type: "thread"\|"comment", target_id, reason, detail?(≤500)} → 201 `{id, target_type, target_id, reason, detail, created_at}`. 중복이면 409 `conflict`. 자기 글은 400 `own_content`. 대상이 없거나 숨김이면 404. 검증 오류는 `details`의 `target_type`/`target_id`/`reason`/`detail` 키 |
+| GET | /moderation/reports/?status= | 👑 📄 | status 기본 PENDING. `ReportOut {id, target_type, target: {id, excerpt, title, content, user: UserMini, is_hidden, thread_id}, reason, detail, reporter: UserMini, status, created_at, resolved_by: UserMini\|null, resolved_at, report_count}` — `excerpt`는 스레드 제목 또는 댓글 앞 100자, `title`은 스레드 제목(댓글이면 null), `content`는 본문 앞 100자, `thread_id`는 스레드 자신 또는 댓글의 부모 스레드 id, `report_count`는 같은 대상의 PENDING 신고 수 |
+| POST | /moderation/reports/{id}/resolve/ | 👑 | {action: "hide"\|"dismiss"} → 200 `ReportOut`. hide면 대상을 숨기고 같은 대상의 PENDING 신고를 모두 RESOLVED로 바꾸며 작성자에게 CONTENT_HIDDEN 알림을 보낸다. dismiss는 그 신고만 DISMISSED. 이미 처리된 신고면 409 |
+| POST | /moderation/{thread\|comment}/{id}/unhide/ | 👑 | 숨김 해제 → 200 `{target_type, id, is_hidden: false}` (멱등) |
 
 ### 4.8 추천 `/recommendations/`
 | Method | Path | 권한 | 비고 |

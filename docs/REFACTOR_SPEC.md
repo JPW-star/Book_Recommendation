@@ -1,0 +1,425 @@
+# 리팩토링 명세서 (figure/refactor)
+
+> 이 문서는 백엔드·프론트엔드 리팩토링의 **단일 기준(contract)** 입니다.
+> 구현 중 명세와 다르게 가야 할 이유가 생기면 코드를 바꾸기 전에 이 문서를 먼저 수정합니다.
+
+## 0. 결정 사항
+
+| 항목 | 결정 |
+|---|---|
+| 인증 | simplejwt 기반 JWT. access 토큰(15분)은 응답 body로 받아 **프론트 메모리에만** 보관하고, refresh 토큰(7일)은 **httpOnly 쿠키**로 둔다. refresh는 회전하고, 회전·로그아웃 시 블랙리스트에 넣는다. dj-rest-auth와 allauth는 제거한다. |
+| 구글 로그인 | Google Identity Services의 **ID 토큰(credential)** 을 서버에서 `google.oauth2.id_token.verify_oauth2_token`으로 검증한다. client secret은 쓰지 않는다. `sub`로 계정을 식별하고, `email_verified`가 필수다. |
+| 마이그레이션 | 모든 앱을 `0001_initial`부터 새로 만든다. 로컬 DB는 지우고 다시 만든다. |
+| 디자인 | 기존 garden(초록·웜톤) 팔레트를 유지하고 디자인 토큰(CSS 변수)으로 정리한다. |
+| 신규 기능 | 독서 서재와 별점, 알림 센터와 소셜 강화, AI 고도화, 관리자 모더레이션 |
+| 도서 좋아요 | **폐지하고 서재(Shelf)로 통합**한다. '관심 도서'는 서재의 `WISH` 상태다. 스레드 좋아요는 유지한다. |
+
+## 1. 백엔드 구조
+
+```
+Back/
+  manage.py
+  requirements.in / requirements.txt (pip-compile 결과 또는 직접 핀) / requirements-dev.txt
+  pyproject.toml            # ruff, pytest 설정
+  config/                   # (기존 book_system 이름 변경)
+    settings/{base,dev,test,prod}.py
+    urls.py  wsgi.py  asgi.py
+  core/                     # 공통: pagination, permissions, exceptions, throttles, utils, test factories
+  accounts/                 # User, Follow, 인증(JWT/구글), 프로필, 랭킹
+  books/                    # Category, Book, ShelfEntry(서재+별점), import_books/seed_demo 커맨드
+  threads/                  # Thread, ThreadLike, Comment
+  moderation/               # Report, 관리자 처리
+  gamification/             # Badge, UserBadge, ReputationEvent, Attendance (기존 badges 대체)
+  notifications/            # Notification
+  recommendations/          # AI 추천 (services/clients/retrieval/prompts), 로그, 피드백
+  fixtures/master_data.json # 원본 도서 데이터 (import_books 입력)
+```
+
+### 1.1 설정 원칙
+- `DJANGO_SETTINGS_MODULE` 기본값은 `config.settings.dev`이고, pytest는 `config.settings.test`를 쓴다.
+- `base.py`: 필수 환경변수가 없으면 `ImproperlyConfigured`를 낸다(prod 한정). dev에서는 안전한 기본값을 쓰되 `DEBUG=True`는 dev.py에서만 켠다.
+- REST_FRAMEWORK
+  - `DEFAULT_AUTHENTICATION_CLASSES`: `rest_framework_simplejwt.authentication.JWTAuthentication`. 세션 인증은 admin 전용으로 Django 기본을 유지한다.
+  - `DEFAULT_PERMISSION_CLASSES`: `IsAuthenticatedOrReadOnly`
+  - `DEFAULT_PAGINATION_CLASS`: `core.pagination.StandardPagination` (page_size 20, `?page_size=` 최대 100)
+  - `DEFAULT_THROTTLE_RATES`: anon `60/min`, user `120/min`, login `10/min`, register `5/hour`, ai `20/hour`
+  - `EXCEPTION_HANDLER`: `core.exceptions.handler`
+  - `DEFAULT_SCHEMA_CLASS`: drf-spectacular. Swagger는 dev에서만 연다.
+- SIMPLE_JWT: ACCESS 15분, REFRESH 7일, `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `rest_framework_simplejwt.token_blacklist`를 설치한다.
+- refresh 쿠키: 이름 `refresh_token`, `HttpOnly`, `SameSite=Lax`, `Secure`(prod만), `Path=/api/v1/auth/`
+- CORS: dev는 `http://localhost:5173`, `http://127.0.0.1:5173`을 허용하고 `CORS_ALLOW_CREDENTIALS=True`로 둔다. 프론트는 dev에서 Vite 프록시를 쓰므로 같은 오리진이다.
+- 로깅: `print` 사용 금지. `logging.getLogger(__name__)`만 쓴다.
+- `TIME_ZONE=Asia/Seoul`. 날짜 계산에는 `timezone.localdate()`를 쓴다.
+- AI 설정: `AI_OPENAI_API_KEY`, `AI_OPENAI_BASE_URL`, `AI_CHAT_MODEL=gpt-4o-mini`, `AI_EMBEDDING_MODEL=text-embedding-3-small`, `AI_VECTOR_DIR=BASE_DIR/vector_storage`, `AI_COLLECTION=books_v2`, `AI_TIMEOUT=20`, `AI_MAX_RETRIES=1`, `AI_CANDIDATES=20`
+
+### 1.2 공통 규약
+- **목록 응답**: `{"count": n, "next": url|null, "previous": url|null, "results": [...]}`
+- **에러 응답**: `{"code": "validation_error"|"not_authenticated"|"permission_denied"|"not_found"|"throttled"|"conflict"|"server_error"|..., "message": "사람이 읽을 한국어 메시지", "details": {필드: [메시지]} | null}`. 500 응답에 예외 문자열을 넣지 않는다.
+- **부분 수정은 PATCH**로 한다. 삭제는 `204`이고 body가 없다.
+- 남의 리소스를 수정·삭제하려 하면 `403`을 준다. 숨김 처리된 리소스를 일반 사용자가 조회하면 `404`를 준다.
+- 날짜·시간은 ISO 8601이다(`created_at` 등).
+- 쿼리 성능: 목록 API는 `select_related`/`prefetch_related`와 `annotate(Count, Exists)`를 써서 **목록 길이와 무관한 고정 쿼리 수**여야 한다. 테스트에서 `django_assert_max_num_queries`로 검증한다.
+- 시그널 대신 **서비스 함수를 명시적으로 호출**한다. 상태 변경은 `transaction.atomic`으로 감싸고, 카운터는 `F()`로 갱신한다.
+
+## 2. 데이터 모델
+
+> 필드명은 snake_case를 쓴다. `created_at = auto_now_add`, `updated_at = auto_now`. 모든 모델에 `__str__`과 admin을 등록한다.
+
+### accounts
+```
+User(AbstractUser)
+  email            EmailField (대소문자 무시 unique: UniqueConstraint(Lower('email')))
+  bio              CharField(300, blank)
+  google_sub       CharField(64, unique, null)        # 구글 계정 연결
+  reputation       PositiveIntegerField(default 0)
+  rank             CharField(choices R1..R5, default R1)
+  favorite_categories  M2M books.Category (blank)     # AI 콜드스타트
+  # 출석은 gamification.Attendance 로 이동 (attendance_count는 annotate 또는 캐시 필드 attendance_count)
+  attendance_count PositiveIntegerField(default 0)
+Follow
+  follower FK User(related_name='following_rels'), following FK User(related_name='follower_rels'), created_at
+  UniqueConstraint(follower, following), CheckConstraint(follower != following)
+```
+랭크 기준은 기존 값을 유지한다: R1 0점, R2 50점, R3 200점, R4 500점, R5 1000점. 표시명은 씨앗/새싹/잎새/꽃봉오리/꽃이다.
+
+### books
+```
+Category
+  name CharField(50, unique), slug SlugField(unique, allow_unicode), order PositiveSmallInteger
+Book
+  title CharField(300), subtitle CharField(300, blank), author CharField(300), publisher CharField(100)
+  description TextField(blank), isbn13 CharField(13, unique), cover URLField(500)
+  pubdate DateField(null), customer_review_rank PositiveSmallInteger(0~10, 알라딘 평점)
+  category FK Category(on_delete=PROTECT, related_name='books')
+  is_featured BooleanField(default False, db_index)
+  created_at
+  Meta.indexes: title, author, (category, -customer_review_rank), pubdate
+ShelfEntry   # 서재 + 별점
+  user FK User(related_name='shelf'), book FK Book(related_name='shelf_entries')
+  status CharField(WISH 읽고 싶은 | READING 읽는 중 | READ 다 읽음)
+  rating PositiveSmallInteger(1~5, null)   # CheckConstraint 1..5
+  started_at DateField(null), finished_at DateField(null)
+  created_at, updated_at
+  UniqueConstraint(user, book); index (user, status, -updated_at)
+```
+- 도서 집계값 `rating_avg`(소수 1자리)와 `rating_count`는 ShelfEntry.rating을 annotate해서 얻는다.
+- `popularity` = threads_count×3 + shelf_count + rating_count×2 (목록 `ordering=-popularity`)
+
+### threads
+```
+Thread
+  user FK User(related_name='threads'), book FK Book(related_name='threads', PROTECT)
+  title CharField(200), content TextField, read_date DateField(null)
+  is_hidden BooleanField(default False)     # 모더레이션
+  created_at, updated_at;  Meta.ordering = ['-created_at']; index (book, -created_at), (user, -created_at)
+ThreadLike
+  user FK, thread FK(related_name='likes'), created_at; UniqueConstraint(user, thread)
+Comment
+  thread FK(related_name='comments'), user FK, content TextField(max 1000 검증), is_hidden, created_at, updated_at
+  Meta.ordering = ['created_at']
+```
+
+### moderation
+```
+Report
+  reporter FK User, thread FK Thread(null), comment FK Comment(null)   # 정확히 하나만 (CheckConstraint)
+  reason CharField(SPAM | ABUSE | SPOILER | INAPPROPRIATE | OTHER), detail CharField(500, blank)
+  status CharField(PENDING | RESOLVED | DISMISSED, default PENDING), resolved_by FK User(null), resolved_at(null)
+  created_at
+  UniqueConstraint(reporter, thread) / (reporter, comment) (각각 condition 사용)
+```
+
+### gamification
+```
+Badge
+  code CharField(50, unique), name, description, icon CharField(20)  # 이모지
+  rule CharField(choices), threshold PositiveIntegerField
+UserBadge
+  user FK, badge FK, acquired_at; UniqueConstraint(user, badge)
+ReputationEvent      # 점수 원장(중복 지급 방지·회수용)
+  user FK, kind CharField(THREAD | COMMENT | ATTENDANCE | LIKE_RECEIVED), object_id PositiveBigInteger(null)
+  points IntegerField, created_at
+  UniqueConstraint(user, kind, object_id)  # 같은 대상으로 두 번 지급 불가
+Attendance
+  user FK, date DateField; UniqueConstraint(user, date)
+```
+점수 규칙: 스레드 작성 +10, 댓글 작성 +3, 출석(KST 하루 1회) +5, 내 스레드가 좋아요를 받으면 +1(본인 좋아요 제외). **삭제하거나 좋아요를 취소하면 해당 이벤트를 지우고 점수를 회수한다.**
+
+기본 배지(데이터 마이그레이션으로 생성):
+| code | 이름 | rule | threshold | icon |
+|---|---|---|---|---|
+| FIRST_THREAD | 첫 기록 | THREAD_COUNT | 1 | ✍️ |
+| THREAD_5 | 소통의 시작 | THREAD_COUNT | 5 | 💬 |
+| ATTENDANCE_10 | 꾸준함의 증명 | ATTENDANCE_COUNT | 10 | 📅 |
+| READ_10 | 열 권의 여정 | READ_COUNT | 10 | 📚 |
+| REVIEWER_5 | 별점 감별사 | RATING_COUNT | 5 | ⭐ |
+| FOLLOWER_10 | 작은 정원사 | FOLLOWER_COUNT | 10 | 🌱 |
+| COMMENT_20 | 수다쟁이 | COMMENT_COUNT | 20 | 🗨️ |
+
+### notifications
+```
+Notification
+  recipient FK User(related_name='notifications'), actor FK User(null)
+  type CharField(FOLLOW | THREAD_LIKE | THREAD_COMMENT | LEVEL_UP | BADGE_ACQUIRED | CONTENT_HIDDEN)
+  thread FK Thread(null, SET_NULL), comment FK Comment(null, SET_NULL)
+  payload JSONField(default dict)   # LEVEL_UP: {"rank": "R2"}, BADGE_ACQUIRED: {"badge": "THREAD_5"}
+  is_read BooleanField(default False), created_at
+  Meta.ordering = ['-created_at']; index (recipient, is_read, -created_at)
+```
+자기 행동으로는 자신에게 알림을 만들지 않는다.
+
+### recommendations
+```
+RecommendationLog
+  user FK, params JSONField, expanded_query TextField(blank), source CharField(AI | FALLBACK)
+  book_ids JSONField(list[int]), reasons JSONField(dict[str,str]), latency_ms PositiveInteger
+  prompt_version CharField(20), created_at
+RecommendationFeedback
+  log FK RecommendationLog(related_name='feedback'), user FK, book FK Book, value SmallInteger(+1/-1), created_at
+  UniqueConstraint(log, book, user)
+```
+
+## 3. 서비스 계층 (앱 간 호출 지점)
+
+다른 앱은 아래 함수만 호출한다. 시그널은 쓰지 않는다(예외: 없음).
+
+```python
+# gamification/services.py
+def award(user, kind: str, object_id: int | None, points: int) -> None      # 원장 기록 + F() 가산 + 랭크/배지 재계산
+def revoke(user, kind: str, object_id: int | None) -> None                    # 원장 삭제 + 점수 회수 (랭크는 내려가지 않음)
+def record_attendance(user) -> bool                                           # KST 오늘 첫 호출이면 True
+def evaluate_badges(user) -> list[Badge]                                      # 새로 획득한 배지 반환 (+알림)
+def on_thread_created(thread) / on_thread_deleted(thread)
+def on_comment_created(comment) / on_comment_deleted(comment)
+def on_thread_liked(thread, liker) / on_thread_unliked(thread, liker)
+def on_follow(follower, following)                                            # FOLLOWER_10 배지 평가
+def on_shelf_changed(user)                                                    # READ_10, REVIEWER_5 평가
+
+# notifications/services.py
+def notify(recipient, type: str, *, actor=None, thread=None, comment=None, payload=None) -> Notification | None
+                                                                              # recipient == actor 이면 None
+```
+- 랭크가 오르면 `LEVEL_UP` 알림을, 배지를 얻으면 `BADGE_ACQUIRED` 알림을 만든다.
+- `record_attendance`는 로그인, 구글 로그인, `GET /users/me/` 시점에 호출한다.
+
+## 4. API 명세 (prefix `/api/v1`)
+
+표기: 🔓 공개, 🔐 로그인 필요, 👑 staff 전용, 📄 페이지네이션 적용
+
+### 4.1 직렬화 형태 (Shape)
+```
+UserMini      {id, username, rank}
+UserPublic    {id, username, bio, rank, reputation, date_joined, followers_count, followings_count,
+               threads_count, read_count, is_following, badges: [BadgeOut]}
+Me            {id, username, email, bio, rank, reputation, attendance_count, date_joined, is_staff,
+               followers_count, followings_count, favorite_categories: [CategoryOut],
+               unread_notifications, has_google: bool, has_password: bool}
+CategoryOut   {id, name, slug, book_count}
+BookMini      {id, title, author, cover}
+BookList      {id, title, author, publisher, cover, pubdate, category: {id, name},
+               customer_review_rank, rating_avg, rating_count}
+BookDetail    BookList + {subtitle, description, isbn13, threads_count, shelf_count,
+               rating_distribution: {"1": n, ..., "5": n}, my_shelf: ShelfOut|null}
+ShelfOut      {id, status, rating, started_at, finished_at, updated_at}
+ShelfEntry    ShelfOut + {book: BookList}
+ThreadList    {id, title, excerpt(200자), book: BookMini, user: UserMini, read_date,
+               like_count, comment_count, is_liked, created_at, updated_at}
+ThreadDetail  ThreadList - excerpt + {content, is_owner, my_rating}   # my_rating = 작성자의 해당 도서 별점
+CommentOut    {id, thread, user: UserMini, content, is_owner, created_at, updated_at}
+BadgeOut      {code, name, description, icon, acquired_at|null}
+Notification  {id, type, actor: UserMini|null, thread: {id, title}|null, comment_id, payload,
+               message(서버가 만든 한국어 문장), is_read, created_at}
+RecItem       {book: BookList, reason}
+```
+
+### 4.2 인증 `/auth/`
+| Method | Path | 권한 | 요청 | 응답 |
+|---|---|---|---|---|
+| POST | /auth/register/ | 🔓 throttle register | {username, email, password1, password2} | 201 `{access, user: Me}` + refresh 쿠키 |
+| POST | /auth/login/ | 🔓 throttle login | {username, password} | 200 `{access, user: Me}` + refresh 쿠키 / 401 `invalid_credentials` |
+| POST | /auth/token/refresh/ | 🔓 (쿠키) | – | 200 `{access}` + 회전된 refresh 쿠키 / 401이면 쿠키 삭제 |
+| POST | /auth/logout/ | 🔓 (쿠키) | – | 204, refresh 블랙리스트 등록 + 쿠키 삭제 |
+| POST | /auth/google/ | 🔓 throttle login | {credential} | 200 `{access, user: Me, created}` / 400 `invalid_google_token` / 409 `email_conflict` |
+| POST | /auth/password/change/ | 🔐 | {old_password, new_password1, new_password2} | 204 (Django 비밀번호 검증기 적용) |
+
+- 회원가입 검증: username 3~20자(영문·숫자·`_`), email 필수이며 대소문자 무시 unique, 비밀번호는 Django validators를 적용한다.
+- 구글: `sub`가 일치하면 그 계정으로 로그인한다. 같은 email의 **로컬 계정이 이미 있고 연결돼 있지 않으면 자동으로 연결하지 않고 409**를 준다. 없으면 새로 만든다. username은 email 앞부분을 정규화하고 중복이면 숫자를 붙인다. 비밀번호는 `set_unusable_password()`로 둔다.
+
+### 4.3 사용자 `/users/`
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| GET | /users/me/ | 🔐 | `Me`. 출석을 기록한다. |
+| PATCH | /users/me/ | 🔐 | {email?, bio?, favorite_category_ids?} → `Me` (username 변경 불가) |
+| DELETE | /users/me/ | 🔐 | {password} (구글 전용 계정은 {confirm: "탈퇴"}) → 204 |
+| GET | /users/ranking/ | 🔓 📄 | reputation 내림차순 `UserMini + reputation` |
+| GET | /users/{username}/ | 🔓 | `UserPublic` |
+| POST / DELETE | /users/{username}/follow/ | 🔐 | `{following: bool, followers_count}`. 자기 자신이면 400 |
+| GET | /users/{username}/followers/ , /followings/ | 🔓 📄 | `UserMini + is_following` |
+| GET | /users/{username}/threads/ | 🔓 📄 | `ThreadList` |
+| GET | /users/{username}/shelf/?status= | 🔓 📄 | `ShelfEntry` |
+| GET | /users/{username}/stats/?year=YYYY | 🔓 | `{activity: {"YYYY-MM-DD": n}, read_by_month: {"1".."12": n}, genre_distribution: [{category, count}], shelf_counts: {WISH, READING, READ}}` |
+
+### 4.4 도서 `/books/`
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| GET | /books/?search=&category=&ordering= | 🔓 📄 | `BookList`. search는 title, author, publisher를 icontains로 찾는다. category는 id. ordering ∈ `-popularity`(기본), `-rating`, `-pubdate`, `title`, `-customer_review_rank` |
+| GET | /books/autocomplete/?q= | 🔓 | 최대 8개 `BookMini`. q가 2자 미만이면 [] |
+| GET | /books/categories/ | 🔓 | `[CategoryOut]` (페이지네이션 없음) |
+| GET | /books/top/ | 🔓 | 인기 10권 `[BookList]` |
+| GET | /books/featured/ | 🔓 | `is_featured` 3권 `[BookList]`. 없으면 인기 상위 3권 |
+| GET | /books/{id}/ | 🔓 | `BookDetail` (my_shelf는 로그인했을 때만) |
+| GET | /books/{id}/similar/ | 🔓 | 최대 8개 `[BookList]` (§4.8 참고) |
+| PUT | /books/{id}/shelf/ | 🔐 | {status, rating?, started_at?, finished_at?} → `ShelfOut` (upsert). status가 READ이고 finished_at이 없으면 오늘 날짜를 넣는다 |
+| DELETE | /books/{id}/shelf/ | 🔐 | 204 |
+| GET | /shelf/?status= | 🔐 📄 | 내 서재 `ShelfEntry` |
+
+### 4.5 스레드·댓글
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| GET | /threads/?book=&user=&feed=following&search=&ordering= | 🔓 📄 | `ThreadList`. `feed=following`은 🔐. ordering ∈ `-created_at`(기본), `-like_count` |
+| POST | /threads/ | 🔐 | {book, title, content, read_date?} → 201 `ThreadDetail` |
+| GET | /threads/top/ | 🔓 | 최근 30일 좋아요 상위 5개 `[ThreadList]` |
+| GET | /threads/{id}/ | 🔓 | `ThreadDetail` |
+| PATCH | /threads/{id}/ | 🔐 작성자 | {title?, content?, read_date?} (book 변경 불가) |
+| DELETE | /threads/{id}/ | 🔐 작성자·staff | 204 |
+| POST / DELETE | /threads/{id}/like/ | 🔐 | `{liked, like_count}` (멱등) |
+| GET | /threads/{id}/comments/ | 🔓 📄 | `CommentOut` (오래된 순) |
+| POST | /threads/{id}/comments/ | 🔐 | {content} → 201 `CommentOut` |
+| PATCH | /comments/{id}/ | 🔐 작성자 | {content} |
+| DELETE | /comments/{id}/ | 🔐 작성자·스레드 작성자·staff | 204 |
+
+숨김 처리(`is_hidden`)된 스레드·댓글은 목록에서 빠지고, 상세 조회하면 404다(staff는 예외).
+
+### 4.6 알림 `/notifications/`
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| GET | /notifications/?unread=true | 🔐 📄 | `Notification` |
+| GET | /notifications/unread-count/ | 🔐 | `{count}` |
+| POST | /notifications/{id}/read/ | 🔐 본인 | 204 (남의 알림이면 404) |
+| POST | /notifications/read-all/ | 🔐 | 204 |
+
+### 4.7 모더레이션
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| POST | /reports/ | 🔐 | {target_type: "thread"\|"comment", target_id, reason, detail?} → 201. 중복이면 409. 자기 글은 400 |
+| GET | /moderation/reports/?status= | 👑 📄 | `{id, target_type, target: {id, title|content 앞부분, user: UserMini, is_hidden}, reason, detail, reporter: UserMini, status, created_at, report_count}` |
+| POST | /moderation/reports/{id}/resolve/ | 👑 | {action: "hide"\|"dismiss"} → 200. hide면 대상을 숨기고 같은 대상의 PENDING 신고를 모두 RESOLVED로 바꾸며 작성자에게 CONTENT_HIDDEN 알림을 보낸다 |
+| POST | /moderation/{thread\|comment}/{id}/unhide/ | 👑 | 숨김 해제 |
+
+### 4.8 추천 `/recommendations/`
+| Method | Path | 권한 | 비고 |
+|---|---|---|---|
+| GET | /recommendations/options/ | 🔓 | `{categories: [CategoryOut], moods: [{value, label}], difficulties: [{value, label}]}` |
+| POST | /recommendations/ | 🔐 throttle ai | {category: id, mood, difficulty, extra_request?(≤300자)} → `{id, source: "AI"\|"FALLBACK", items: [RecItem](3개)}` |
+| GET | /recommendations/history/ | 🔐 📄 | `{id, params, source, items: [RecItem], created_at}` |
+| POST | /recommendations/{id}/feedback/ | 🔐 본인 로그 | {book_id, value: 1\|-1} → 204 |
+| GET | /recommendations/for-you/ | 🔐 | 최대 12개 `[RecItem]` (LLM 미사용. reason은 템플릿 문장) |
+| GET | /recommendations/health/ | 👑 | `{vector_count, book_count, embedding_model, api_configured}` |
+
+추천 파이프라인:
+1. 입력을 검증한다. mood와 difficulty는 choices이고 extra_request는 300자 이하다.
+2. 검색 질의는 템플릿으로 만든다. 확장 LLM 호출은 `extra_request`가 있을 때만 하며 결과를 캐시한다.
+3. 벡터 검색 결과에 같은 카테고리 우선 가중치를 준다. category filter로 결과가 k개보다 적으면 범위를 넓힌다.
+4. 후보를 정리한다. 이미 서재에 있는 책을 제외하고, 제목 정규화로 판본 중복을 없애고, 20개로 자른다.
+5. LLM이 3개를 고른다. 구조화 출력(pydantic)으로 받고, 후보 id만 허용한다.
+6. 다음 경우에는 **폴백**한다: 키 없음, 벡터 DB가 비어 있음, 타임아웃, 파싱 실패, 결과가 3개 미만. 폴백은 같은 카테고리에서 popularity와 customer_review_rank 순으로 채우며, `source`는 결과에 하나라도 폴백이 섞이면 `FALLBACK`이다.
+
+그 밖의 규칙:
+- similar와 for-you는 벡터 DB가 있으면 저장된 임베딩을 쓰고(LLM 미사용), 없으면 같은 카테고리 인기순으로 대체한다.
+- for-you의 사용자 취향 벡터는 READ·별점 4점 이상 책(가중치 2), READING·WISH 책(가중치 1), 작성한 스레드의 책 임베딩을 가중 평균해서 만든다. 데이터가 없으면 favorite_categories 인기순을 쓴다.
+- OpenAI와 Chroma 클라이언트는 프로세스 싱글턴으로 둔다. 테스트에서는 `recommendations.clients`를 가짜(fake)로 교체한다.
+
+## 5. 데이터 커맨드
+- `manage.py import_books fixtures/master_data.json [--featured 99,3892,777]`가 원본 JSON(books.category, books.book)을 읽어 하는 일:
+  - HTML 엔티티를 풀고 공백을 정리한다.
+  - **카테고리를 재분류**한다.
+    - 만화 출판사와 시리즈 패턴(`\d+권$`, 대원씨아이, 학산문화사, 서울미디어코믹스, 디앤씨미디어, 영상출판미디어 등)이면 만화/웹툰으로 보낸다.
+    - 시험·기출·자격증·공무원·토익 키워드면 수험서/자격증으로 보낸다. '시' 부분 문자열 매칭 버그를 고친다.
+  - 굿즈(퍼즐·굿즈·한정판 굿즈)는 건너뛴다.
+  - 표지는 고해상도 URL로 바꾼다.
+  - isbn13 기준으로 upsert한다.
+  - 원본 pk를 `--featured` 매핑에 쓴다.
+- `manage.py seed_demo`: 데모 사용자 5명(비밀번호 `demo1234!`), 스레드, 댓글, 서재, 팔로우, 신고 1건, staff 계정 `admin/admin1234!`를 만든다. dev 전용이다.
+- `manage.py embed_books [--rebuild]`: 컬렉션 메타데이터에 모델명을 저장하고, 내용 해시로 증분 갱신하며, 삭제된 책을 정리한다.
+- `manage.py vector_health`
+
+## 6. 프론트엔드 구조
+
+```
+src/
+  main.js  App.vue
+  api/            http.js(axios 인스턴스·인터셉터) + auth.js users.js books.js shelf.js threads.js comments.js
+                  notifications.js moderation.js recommendations.js
+  stores/         auth.js(accessToken 메모리, me, bootstrap/login/logout/refresh) notifications.js(unread count, 폴링 60s)
+                  books.js(categories 캐시) ui.js(toast 큐, confirm)
+  composables/    useAsync usePaginatedList useInfiniteScroll useToast useConfirm useClickOutside
+                  useGoogleSignIn useRequireAuth useUnsavedChangesGuard
+  router/         index.js (lazy import, meta: requiresAuth / guestOnly / staffOnly / title)
+  components/
+    common/       BaseButton BaseModal ConfirmDialog ToastHost Spinner Skeleton EmptyState FormField
+                  Chip TabNav PageHeader Pagination StarRating UserAvatar BookCover
+    layout/       AppHeader(검색·내비·NotificationBell 슬롯·UserMenu·MobileNav) AppFooter PageShell
+    book/ thread/ comment/ profile/ ai/ auth/ moderation/ notification/ shelf/
+  views/          home/ books/ threads/ profile/ auth/ settings/ ai/ notifications/ admin/ errors/
+  assets/styles/  tokens.css base.css utilities.css
+  utils/          format.js(date, relative, truncate, number) constants.js(SHELF_STATUS, RANKS, REPORT_REASONS)
+```
+
+### 6.1 인증 흐름
+1. 앱이 시작되면 `auth.bootstrap()`이 `POST /auth/token/refresh/`를 호출한다(쿠키). 성공하면 access를 메모리에 저장하고 `GET /users/me/`를 호출한다. 실패하면 비로그인 상태로 둔다. 라우터 가드는 bootstrap이 끝날 때까지 기다린다.
+2. axios 요청 인터셉터가 `Authorization: Bearer <access>`를 붙인다.
+3. 응답이 401이면 refresh를 **단일 비행(single-flight)** 으로 1회 시도하고 원 요청을 재시도한다. refresh가 실패하면 상태를 비우고, requiresAuth 페이지라면 `/signin?redirect=...`로 보낸다.
+4. Pinia persist는 쓰지 않는다. 토큰과 개인정보를 localStorage에 저장하지 않는다.
+5. 구글 로그인은 `google.accounts.id.initialize({client_id, callback})`와 `renderButton`을 쓰고, 스크립트는 동적으로 로드한다(`useGoogleSignIn`). credential을 `/auth/google/`로 보낸다.
+
+### 6.2 라우트
+| Path | View | meta |
+|---|---|---|
+| / | home/HomeView | |
+| /books | books/BookBrowseView (?q, category, ordering. 카테고리·검색·베스트셀러를 하나로 통합, 무한 스크롤) | |
+| /books/:id | books/BookDetailView (서재·별점, 비슷한 책, 스레드 목록) | |
+| /books/:id/threads/new | threads/ThreadFormView | requiresAuth |
+| /threads | threads/ThreadFeedView (탭: 최신 / 인기 / 팔로잉) | |
+| /threads/:id | threads/ThreadDetailView (좋아요, 수정, 삭제, 신고, 댓글 CRUD) | |
+| /threads/:id/edit | threads/ThreadFormView | requiresAuth |
+| /users/:username | profile/ProfileView (탭: 기록 / 서재 / 배지 / 통계, 팔로워 모달) | |
+| /ranking | profile/RankingView | |
+| /ai | ai/AiView (추천 + 기록 탭 + 피드백, For You 섹션) | requiresAuth |
+| /notifications | notifications/NotificationsView | requiresAuth |
+| /settings | settings/SettingsView (프로필·관심 장르, 비밀번호, 탈퇴) | requiresAuth |
+| /signin, /signup | auth/SignInView, auth/SignUpView | guestOnly |
+| /admin/reports | admin/ReportsView | requiresAuth, staffOnly |
+| /:pathMatch(.*)* | errors/NotFoundView | |
+
+### 6.3 개발 서버
+- `vite.config.js`의 server.proxy는 `/api`를 `http://127.0.0.1:8000`으로 보낸다. `VITE_API_BASE_URL`이 비어 있으면 같은 오리진으로 요청한다.
+- `VITE_GOOGLE_CLIENT_ID`가 없으면 구글 버튼을 숨긴다.
+
+### 6.4 디자인 토큰 (assets/styles/tokens.css)
+```
+--garden-50 #f0f5f1  --garden-100 #dce8df --garden-200 #b8d1be --garden-300 #8fb89a --garden-400 #6a9d78
+--garden-500 #4a7c5a --garden-600 #3d6a4b --garden-700 #2f4f3a --garden-800 #243d2d --garden-900 #1a2c21
+--warm-50 #fdfcf8 --warm-100 #f9f6ef --warm-200 #f3ede0 --warm-300 #e8dcc6 --warm-400 #d4c4a8 --warm-500 #bfa882
+--text-strong var(--garden-900) --text var(--garden-700) --text-muted var(--garden-600) --text-inverse #fff
+--surface #fff --surface-muted var(--warm-50) --border var(--warm-300)
+--danger #dc2626 --danger-soft #fef2f2 --gold #f59e0b --gold-soft #fef3c7 --info #2563eb
+--font-sans 'Pretendard Variable', Pretendard, -apple-system, 'Noto Sans KR', sans-serif
+--font-serif 'Noto Serif KR', serif
+--fs-12 .75rem --fs-14 .875rem --fs-16 1rem --fs-18 1.125rem --fs-20 1.25rem --fs-24 1.5rem --fs-32 2rem --fs-40 2.5rem
+--sp-1 4px --sp-2 8px --sp-3 12px --sp-4 16px --sp-5 20px --sp-6 24px --sp-8 32px --sp-10 40px --sp-12 48px --sp-16 64px
+--radius-sm 8px --radius-md 12px --radius-lg 16px --radius-xl 24px --radius-pill 999px
+--shadow-xs 0 2px 8px rgba(47,79,58,.06) --shadow-sm 0 4px 12px rgba(47,79,58,.08)
+--shadow-md 0 8px 24px rgba(47,79,58,.10) --shadow-lg 0 20px 48px rgba(47,79,58,.14)
+--focus-ring 0 0 0 3px rgba(74,124,90,.45)
+--header-h 72px --container 1200px --ease cubic-bezier(.25,.46,.45,.94) --dur-fast .2s --dur .3s
+--z-header 100 --z-dropdown 200 --z-modal 1000 --z-toast 1100
+```
+- 브레이크포인트는 480, 768, 1024, 1200이다. 텍스트에 `--garden-400` 이하의 연한 색을 쓰지 않는다(WCAG AA).
+- `:focus-visible`에는 `box-shadow: var(--focus-ring)`을 적용한다. `prefers-reduced-motion`이면 애니메이션을 끈다. `<html lang="ko">`
+- `alert`과 `confirm`은 쓰지 않는다. useToast와 useConfirm을 쓴다.
+
+## 7. 테스트·도구
+- 백엔드: pytest, pytest-django, factory-boy. 테스트는 앱마다 `tests/` 디렉토리에 둔다. 버그 회귀 테스트는 필수다(비밀번호 평문 저장, 스레드 수정 500, 프로필 이메일 노출, 평판 무한 획득, 출석 UTC 기준, fixture 로드 시 시그널 작동).
+- 린트: ruff(lint + format), 줄 길이 100
+- 프론트: ESLint(flat, plugin-vue) + Prettier, Vitest + @vue/test-utils + jsdom. api/http, stores/auth, 주요 composable을 테스트한다.
+- CI: `.github/workflows/ci.yml`에서 backend(ruff, pytest)와 frontend(lint, vitest, build)를 돌린다.

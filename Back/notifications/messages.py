@@ -5,6 +5,7 @@ in list queries to keep it query-free.
 """
 
 from accounts.models import User
+from core.utils import josa
 
 from .models import Notification
 
@@ -35,11 +36,13 @@ def render_message(notification: Notification) -> str:
         case Notification.Type.LEVEL_UP:
             rank = payload.get("rank", "")
             label = User.Rank(rank).label if rank in User.Rank.values else rank
-            return f"축하합니다! 등급이 '{label}'(으)로 올랐습니다."
+            quoted = josa(f"'{label}'", "으로/로")
+            return f"축하합니다! 등급이 {quoted} 올랐습니다."
         case Notification.Type.BADGE_ACQUIRED:
             name = payload.get("name") or payload.get("badge", "")
-            return f"새 배지 '{name}'을(를) 획득했습니다."
+            quoted = josa(f"'{name}'", "을/를")
+            return f"새 배지 {quoted} 획득했습니다."
         case Notification.Type.CONTENT_HIDDEN:
             kind = "댓글" if payload.get("target_type") == "comment" else "글"
-            return f"회원님의 {kind}이(가) 운영 정책에 따라 숨김 처리되었습니다."
+            return f"회원님의 {josa(kind, '이/가')} 운영 정책에 따라 숨김 처리되었습니다."
     return "새 알림이 있습니다."

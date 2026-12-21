@@ -68,16 +68,16 @@ class TestRenderMessage:
             (T.FOLLOW, {}, "alice님이 회원님을 팔로우하기 시작했습니다."),
             (T.THREAD_LIKE, {}, "alice님이 '좋은 책' 글을 좋아합니다."),
             (T.THREAD_COMMENT, {}, "alice님이 '좋은 책' 글에 댓글을 남겼습니다."),
-            (T.LEVEL_UP, {"rank": "R2"}, "축하합니다! 등급이 '새싹'(으)로 올랐습니다."),
+            (T.LEVEL_UP, {"rank": "R2"}, "축하합니다! 등급이 '새싹'으로 올랐습니다."),
             (
                 T.BADGE_ACQUIRED,
                 {"badge": "THREAD_5", "name": "소통의 시작"},
-                "새 배지 '소통의 시작'을(를) 획득했습니다.",
+                "새 배지 '소통의 시작'을 획득했습니다.",
             ),
             (
                 T.CONTENT_HIDDEN,
                 {"target_type": "comment"},
-                "회원님의 댓글이(가) 운영 정책에 따라 숨김 처리되었습니다.",
+                "회원님의 댓글이 운영 정책에 따라 숨김 처리되었습니다.",
             ),
         ],
     )

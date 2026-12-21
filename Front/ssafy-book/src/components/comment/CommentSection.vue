@@ -95,6 +95,12 @@ const unhiding = ref(new Set())
 
 async function onUnhide(comment) {
   if (unhiding.value.has(comment.id)) return
+  const ok = await confirm({
+    title: '숨김 해제',
+    message: '숨김을 해제하면 이 댓글이 다시 모든 사용자에게 보여요.',
+    confirmText: '숨김 해제',
+  })
+  if (!ok) return
   unhiding.value = new Set(unhiding.value).add(comment.id)
   try {
     const result = await unhideContent('comment', comment.id)

@@ -121,10 +121,23 @@ describe('CommentSection', () => {
     expect(wrapper.text()).toContain('숨김')
 
     const button = wrapper.findAll('button').find((b) => b.text() === '숨김 해제')
+    const unhideCalled = () => mock.calls.some((c) => c.url === '/moderation/comment/2/unhide/')
+
+    // 확인창에서 취소하면 요청하지 않는다
     await button.trigger('click')
     await flushPromises()
+    expect(useUiStore().confirmState).toMatchObject({ confirmText: '숨김 해제' })
+    useUiStore().resolveConfirm(false)
+    await flushPromises()
+    expect(unhideCalled()).toBe(false)
 
-    expect(mock.calls.some((c) => c.url === '/moderation/comment/2/unhide/')).toBe(true)
+    // 확인하면 해제한다
+    await button.trigger('click')
+    await flushPromises()
+    useUiStore().resolveConfirm(true)
+    await flushPromises()
+
+    expect(unhideCalled()).toBe(true)
     expect(wrapper.findAll('button').some((b) => b.text() === '숨김 해제')).toBe(false)
   })
 })

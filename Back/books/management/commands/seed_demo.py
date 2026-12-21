@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from accounts.models import Follow, User
 from books.models import Book, Category, ShelfEntry
+from core.utils import josa
 from gamification import services as gamification
 from moderation.models import Report
 from notifications.models import Notification
@@ -42,11 +43,11 @@ DEMO_USERS = [
 THREAD_TEMPLATES = [
     (
         "오래 기억에 남을 책",
-        "마지막 장을 덮고 한참 동안 여운이 남았어요. {title}은(는) 천천히 다시 읽고 싶습니다.",
+        "마지막 장을 덮고 한참 동안 여운이 남았어요. {title_eun} 천천히 다시 읽고 싶습니다.",
     ),
     (
         "생각이 많아지는 밤에",
-        "{title}을(를) 읽으며 밑줄을 정말 많이 그었어요. 특히 중반부가 인상적이었습니다.",
+        "{title_eul} 읽으며 밑줄을 정말 많이 그었어요. 특히 중반부가 인상적이었습니다.",
     ),
 ]
 COMMENTS = [
@@ -163,7 +164,9 @@ class Command(BaseCommand):
                     book=book,
                     title=f"{title} - {book.title[:40]}",
                     defaults={
-                        "content": body.format(title=book.title),
+                        "content": body.format(
+                            title_eun=josa(book.title, "은/는"), title_eul=josa(book.title, "을/를")
+                        ),
                         "read_date": timezone.localdate() - timedelta(days=3),
                     },
                 )

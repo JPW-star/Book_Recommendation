@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from core.exceptions import ApiError, Conflict
+from core.utils import josa
 from notifications.models import Notification
 from notifications.services import notify
 from threads.models import Comment, Thread
@@ -42,7 +43,7 @@ def _target_model(target_type: str):
 
 
 def _target_not_found(target_type: str) -> NotFound:
-    return NotFound(f"신고할 {_TARGET_LABEL[target_type]}을(를) 찾을 수 없습니다.")
+    return NotFound(f"신고할 {josa(_TARGET_LABEL[target_type], '을/를')} 찾을 수 없습니다.")
 
 
 def _visible_target(target_type: str, target_id: int):
@@ -162,7 +163,7 @@ def unhide(target_type: str, target_id: int):
     model = _target_model(target_type)
     target = model.objects.filter(pk=target_id).first()
     if target is None:
-        raise NotFound(f"{_TARGET_LABEL[target_type]}을(를) 찾을 수 없습니다.")
+        raise NotFound(f"{josa(_TARGET_LABEL[target_type], '을/를')} 찾을 수 없습니다.")
     if target.is_hidden:
         model.objects.filter(pk=target.pk).update(is_hidden=False)
         target.is_hidden = False

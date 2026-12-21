@@ -105,7 +105,7 @@ class TestList:
 
         assert result["actor"] is None
         assert result["payload"] == {"badge": "THREAD_5", "name": "소통의 시작", "icon": "*"}
-        assert result["message"] == "새 배지 '소통의 시작'을(를) 획득했습니다."
+        assert result["message"] == "새 배지 '소통의 시작'을 획득했습니다."
 
     def test_deleted_thread_and_comment_become_null(self, auth_client, user):
         thread = ThreadFactory(user=user, title="곧 삭제")

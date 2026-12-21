@@ -1,7 +1,4 @@
-from django.urls import path
-from . import views
+"""AI recommendation routes (spec §4.8). Mounted at /api/v1/recommendations/."""
 
-app_name = 'recommendations'
-urlpatterns = [
-    path('', views.recommend_books, name='recommend_books'),
-]
+# wave 2: options, POST, history, <id>/feedback/, for-you, health
+recommendations_urlpatterns = []

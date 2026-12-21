@@ -1,12 +1,21 @@
+"""Account routes. Mounted at /api/v1/auth/ and /api/v1/users/ (spec §4.2, §4.3)."""
+
 from django.urls import path
+
 from . import views
 
-app_name = 'accounts'
-urlpatterns = [
-    path('profile/<str:username>/', views.profile, name='profile'),
-    path('<int:user_pk>/follow/', views.follow_toggle, name='follow_toggle'),
-    path('update/', views.account_management, name='account_management'),
-    path('google/login/', views.google_login_code, name='google_login'),
-    path('notifications/<int:notification_pk>/read/', views.notification_read, name='notification_read'),
-    # path('google/login/old/', views.GoogleLogin.as_view(), name='google_login_old'),
+auth_urlpatterns = [
+    path("register/", views.RegisterView.as_view(), name="auth-register"),
+    path("login/", views.LoginView.as_view(), name="auth-login"),
+    path("token/refresh/", views.TokenRefreshView.as_view(), name="auth-token-refresh"),
+    path("logout/", views.LogoutView.as_view(), name="auth-logout"),
+    path("google/", views.GoogleLoginView.as_view(), name="auth-google"),
+    path("password/change/", views.PasswordChangeView.as_view(), name="auth-password-change"),
+]
+
+# Fixed paths (me/, ranking/) must stay above "<str:username>/..." routes.
+# wave 2: ranking/, <username>/, <username>/follow/, followers/, followings/, threads/,
+#         shelf/, stats/
+users_urlpatterns = [
+    path("me/", views.MeView.as_view(), name="users-me"),
 ]

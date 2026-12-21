@@ -1,12 +1,8 @@
-from django.urls import path
-from . import views
+"""Book and shelf routes (spec §4.4). Mounted at /api/v1/books/ and /api/v1/shelf/."""
 
-app_name = 'books'
-urlpatterns = [
-    path('', views.book_list, name='book_list'),
-    path('top/', views.top_books, name='top_books'),
-    path('featured/', views.featured_books, name='featured_books'),
-    path('categories/', views.category_list, name='category_list'),
-    path('<int:book_pk>/', views.book_detail, name='book_detail'),
-    path('<int:book_pk>/likes/', views.book_likes, name='book_likes'),
-]
+# /api/v1/books/...  (wave 2: list, autocomplete, categories, top, featured, detail,
+#                     similar, PUT/DELETE <id>/shelf/)
+books_urlpatterns = []
+
+# /api/v1/shelf/  (wave 2: my shelf list)
+shelf_urlpatterns = []

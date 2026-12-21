@@ -162,7 +162,7 @@ Notification
   recipient FK User(related_name='notifications'), actor FK User(null)
   type CharField(FOLLOW | THREAD_LIKE | THREAD_COMMENT | LEVEL_UP | BADGE_ACQUIRED | CONTENT_HIDDEN)
   thread FK Thread(null, SET_NULL), comment FK Comment(null, SET_NULL)
-  payload JSONField(default dict)   # LEVEL_UP: {"rank": "R2"}, BADGE_ACQUIRED: {"badge": "THREAD_5"}
+  payload JSONField(default dict)   # LEVEL_UP: {"rank": "R2"}, BADGE_ACQUIRED: {"badge": "THREAD_5", "name": "소통의 시작", "icon": "💬"}, CONTENT_HIDDEN: {"target_type": "thread"|"comment"}
   is_read BooleanField(default False), created_at
   Meta.ordering = ['-created_at']; index (recipient, is_read, -created_at)
 ```
@@ -188,8 +188,8 @@ RecommendationFeedback
 def award(user, kind: str, object_id: int | None, points: int) -> None      # 원장 기록 + F() 가산 + 랭크/배지 재계산
 def revoke(user, kind: str, object_id: int | None) -> None                    # 원장 삭제 + 점수 회수 (랭크는 내려가지 않음)
 def record_attendance(user) -> bool                                           # KST 오늘 첫 호출이면 True
-def evaluate_badges(user) -> list[Badge]                                      # 새로 획득한 배지 반환 (+알림)
-def on_thread_created(thread) / on_thread_deleted(thread)
+def evaluate_badges(user, rules=None) -> list[Badge]                          # 새로 획득한 배지 반환 (+알림). rules로 평가할 규칙 제한
+def on_thread_created(thread) / on_thread_deleted(thread)                    # *_deleted 훅은 .delete() **전에** 호출
 def on_comment_created(comment) / on_comment_deleted(comment)
 def on_thread_liked(thread, liker) / on_thread_unliked(thread, liker)
 def on_follow(follower, following)                                            # FOLLOWER_10 배지 평가
@@ -200,7 +200,11 @@ def notify(recipient, type: str, *, actor=None, thread=None, comment=None, paylo
                                                                               # recipient == actor 이면 None
 ```
 - 랭크가 오르면 `LEVEL_UP` 알림을, 배지를 얻으면 `BADGE_ACQUIRED` 알림을 만든다.
-- `record_attendance`는 로그인, 구글 로그인, `GET /users/me/` 시점에 호출한다.
+- `record_attendance`는 로그인, 구글 로그인, 회원가입, `GET /users/me/` 시점에 호출한다.
+- 훅은 **점수·배지만** 다룬다. `FOLLOW`/`THREAD_LIKE`/`THREAD_COMMENT` 알림은 뷰가 `notify()`로 직접 만든다. `notify`는 읽지 않은 같은 `FOLLOW`/`THREAD_LIKE` 알림이 있으면 새로 만들지 않고 그것을 돌려준다(좋아요 토글 스팸 방지).
+- `on_thread_deleted`는 스레드 점수와 함께 그 스레드가 받은 `LIKE_RECEIVED`, 그 스레드에 달린 댓글들의 `COMMENT` 점수까지 회수한다(CASCADE로 사라지므로). 저장되지 않은 인스턴스로 부르면 `ValueError`.
+- `LIKE_RECEIVED`의 `object_id`는 `like_object_id(thread_id, liker_id) = thread_id * 10**10 + liker_id`이다(같은 사람의 재좋아요로 중복 지급 불가). 헬퍼: `rank_for(reputation) -> "R1".."R5"`.
+- 알림 문장은 `notifications.messages.render_message(notification) -> str`로 만든다(wave 2 Notification 직렬화의 `message`).
 
 ## 4. API 명세 (prefix `/api/v1`)
 
@@ -243,6 +247,11 @@ RecItem       {book: BookList, reason}
 | POST | /auth/password/change/ | 🔐 | {old_password, new_password1, new_password2} | 204 (Django 비밀번호 검증기 적용) |
 
 - 회원가입 검증: username 3~20자(영문·숫자·`_`), email 필수이며 대소문자 무시 unique, 비밀번호는 Django validators를 적용한다.
+- username은 대소문자 무시 unique이며, 로그인도 대소문자를 무시한다. 예약어(`me`, `ranking`, `admin`, `administrator`, `root`, `staff`, `system`, `moderator`, `support`)는 쓸 수 없다(`/users/{username}/` 라우트 충돌 방지).
+- 인증 뷰(`/auth/*`)는 `authentication_classes = []`이다. 만료된 Bearer 헤더가 있어도 로그인·갱신이 막히지 않는다.
+- 회원가입도 로그인처럼 출석을 기록한다.
+- 구글 오류 코드: 서버에 `GOOGLE_CLIENT_ID`가 없으면 503 `google_login_disabled`, 구글 공개키 조회 실패는 503 `google_unavailable`, 비활성 계정은 403 `account_inactive`.
+- 비밀번호 변경은 그 사용자의 **모든 refresh 토큰을 블랙리스트에 넣고** 현재 세션에는 새 refresh 쿠키를 준다(204). 비밀번호가 없는 구글 전용 계정은 `old_password` 없이 처음 비밀번호를 정할 수 있다.
 - 구글: `sub`가 일치하면 그 계정으로 로그인한다. 같은 email의 **로컬 계정이 이미 있고 연결돼 있지 않으면 자동으로 연결하지 않고 409**를 준다. 없으면 새로 만든다. username은 email 앞부분을 정규화하고 중복이면 숫자를 붙인다. 비밀번호는 `set_unusable_password()`로 둔다.
 
 ### 4.3 사용자 `/users/`
@@ -333,14 +342,16 @@ RecItem       {book: BookList, reason}
 - `manage.py import_books fixtures/master_data.json [--featured 99,3892,777]`가 원본 JSON(books.category, books.book)을 읽어 하는 일:
   - HTML 엔티티를 풀고 공백을 정리한다.
   - **카테고리를 재분류**한다.
-    - 만화 출판사와 시리즈 패턴(`\d+권$`, 대원씨아이, 학산문화사, 서울미디어코믹스, 디앤씨미디어, 영상출판미디어 등)이면 만화/웹툰으로 보낸다.
+    - 만화 출판사와 시리즈 패턴(대원씨아이(만화), 학산문화사(만화), 서울미디어코믹스, 디앤씨웹툰비즈, 영상출판미디어 등, 제목의 `S/L/J코믹스`·`SL Comic`·`- 만화`)이면 만화/웹툰으로 보낸다. 단 `(단행본)`·`(라이트노벨)` 임프린트와 `Novel`/`L Books`/`소설`/`에세이`/`대본집`이 붙은 책은 제외한다. **`\d+권$` 단독은 쓰지 않는다**(소설·수험서 세트 `전4권`이 대거 만화로 오분류됨). 우선순위: 만화 > 수험서 > 알라딘 분류 경로 > 기존 카테고리 > 기타.
     - 시험·기출·자격증·공무원·토익 키워드면 수험서/자격증으로 보낸다. '시' 부분 문자열 매칭 버그를 고친다.
   - 굿즈(퍼즐·굿즈·한정판 굿즈)는 건너뛴다.
   - 표지는 고해상도 URL로 바꾼다.
   - isbn13 기준으로 upsert한다.
   - 원본 pk를 `--featured` 매핑에 쓴다.
 - `manage.py seed_demo`: 데모 사용자 5명(비밀번호 `demo1234!`), 스레드, 댓글, 서재, 팔로우, 신고 1건, staff 계정 `admin/admin1234!`를 만든다. dev 전용이다.
-- `manage.py embed_books [--rebuild]`: 컬렉션 메타데이터에 모델명을 저장하고, 내용 해시로 증분 갱신하며, 삭제된 책을 정리한다.
+- `manage.py fetch_aladin [--query-type Bestseller|BlogBest|ItemNewSpecial ...] [--months YYYY-MM:YYYY-MM] [--pages N] [--output fixtures/aladin_raw.json]`: `settings.ALADIN_TTB_KEY`로 알라딘 API를 호출해 import_books 입력 형식(알라딘 분류 경로 `aladin_category` 포함)으로 저장한다. 키는 출력·에러 메시지에서 가린다.
+- 카테고리 slug: novel, poem-essay, economy-business, self-help, humanities, science-it, kids-teens, comics, exam, etc (order 1~10).
+- `manage.py embed_books [--rebuild]`: (wave 2에서 새로 구현, 기존 커맨드는 삭제됨) 컬렉션 메타데이터에 모델명을 저장하고, 내용 해시로 증분 갱신하며, 삭제된 책을 정리한다.
 - `manage.py vector_health`
 
 ## 6. 프론트엔드 구조
@@ -444,3 +455,13 @@ src/
 - 린트: ruff(lint + format), 줄 길이 100
 - 프론트: ESLint(flat, plugin-vue) + Prettier, Vitest + @vue/test-utils + jsdom. api/http, stores/auth, 주요 composable을 테스트한다.
 - CI: `.github/workflows/ci.yml`에서 backend(ruff, pytest)와 frontend(lint, vitest, build)를 돌린다.
+
+## 8. 백엔드 wave 1 구현 노트 (명세 대비 변경점)
+- `config/wsgi.py`·`asgi.py`의 기본 설정은 `config.settings.prod`이다(배포 서버가 실수로 dev 설정을 쓰지 않도록). `manage.py`만 dev가 기본이다.
+- 앱 URL 모듈은 `urlpatterns` 대신 prefix별 이름 있는 리스트를 내보내고 `config/urls.py`가 `/api/v1/<prefix>/`에 마운트한다: `accounts.urls.auth_urlpatterns`·`users_urlpatterns`, `books.urls.books_urlpatterns`·`shelf_urlpatterns`, `threads.urls.threads_urlpatterns`·`comments_urlpatterns`, `moderation.urls.reports_urlpatterns`·`moderation_urlpatterns`, `notifications.urls.notifications_urlpatterns`, `recommendations.urls.recommendations_urlpatterns`. wave 2는 이 리스트를 채운다.
+- URL 이름: `auth-register`, `auth-login`, `auth-token-refresh`, `auth-logout`, `auth-google`, `auth-password-change`, `users-me`.
+- 마이그레이션: `accounts`는 `0001_initial` + `0002_initial`(Category M2M 순환 의존으로 makemigrations가 자동 분할), `gamification/0002_seed_badges`가 기본 배지 7개를 만든다.
+- `User.email`은 `blank=True`이고 대소문자 무시 unique 제약은 빈 문자열을 제외한다(`createsuperuser`·관리자 생성 호환). API 가입은 email을 필수로 받는다. `Book.publisher`, `Book.cover`도 `blank=True`(원본 데이터에 빈 값 존재, 500자 초과 표지 URL은 비운다).
+- 공통 예외: 도메인 오류는 `core.exceptions.ApiError(code, message, status_code=400, details=None)`, 409는 `Conflict`. unique `IntegrityError`는 409 `conflict`로 바뀐다.
+- 테스트 픽스처(`Back/conftest.py`): `api_client`, `user`, `other_user`, `staff_user`, `auth_client`(Bearer), `staff_client`, 헬퍼 `make_auth_client(user)`. 팩토리는 `core/testing/factories.py`(모든 모델, 기본 비밀번호 `DEFAULT_PASSWORD = "testpass123!"`).
+

@@ -1,160 +1,220 @@
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+"""Auth (spec §4.2) and /users/me/ (spec §4.3) endpoints."""
+
+import logging
+
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-from django.contrib.auth import get_user_model
-from google.oauth2 import id_token
-from google.auth.transport import requests
-import os
+from rest_framework.views import APIView
 
-User = get_user_model()
+from core.exceptions import ApiError, error_response
+from core.throttles import LoginRateThrottle, RegisterRateThrottle
+from gamification.services import record_attendance
 
-from .serializers import UserSerializer
-from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
-from allauth.socialaccount.providers.oauth2.client import OAuth2Client
-from dj_rest_auth.registration.views import SocialLoginView
-from rest_framework.authtoken.models import Token
+from . import google
+from .models import User
+from .selectors import get_me
+from .serializers import (
+    AccountDeleteSerializer,
+    GoogleLoginSerializer,
+    LoginSerializer,
+    MeSerializer,
+    MeUpdateSerializer,
+    PasswordChangeSerializer,
+    RegisterSerializer,
+)
+from .services import change_password, delete_account, google_sign_in
+from .tokens import (
+    RefreshFailed,
+    blacklist_refresh,
+    clear_refresh_cookie,
+    get_refresh_cookie,
+    issue_tokens,
+    rotate_refresh,
+    set_refresh_cookie,
+)
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def follow_toggle(request, user_pk):
-    person = get_object_or_404(User, pk=user_pk)
-    user = request.user
-    if user != person:
-        if person.followers.filter(pk=user.pk).exists():
-            person.followers.remove(user)
-            followed = False
-        else:
-            person.followers.add(user)
-            followed = True
-        return Response({'followed': followed})
-    return Response({'error': 'Cannot follow yourself'}, status=status.HTTP_400_BAD_REQUEST)
+logger = logging.getLogger(__name__)
 
-@api_view(['PUT', 'DELETE'])
-@permission_classes([IsAuthenticated])
-def account_management(request):
-    user = request.user
-    
-    if request.method == 'PUT':
-        serializer = UserSerializer(user, data=request.data, partial=True)
-        if serializer.is_valid(raise_exception=True):
-            serializer.save()
-            return Response(serializer.data)
-            
-    elif request.method == 'DELETE':
-        user.delete()
-        return Response({'message': 'Account deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+_AuthOut = inline_serializer(
+    "AuthOut", fields={"access": serializers.CharField(), "user": MeSerializer()}
+)
+_AccessOut = inline_serializer("AccessOut", fields={"access": serializers.CharField()})
 
-@api_view(['GET'])
-def profile(request, username):
-    person = get_object_or_404(User, username=username)
-    serializer = UserSerializer(person, context={'request': request})
-    return Response(serializer.data)
 
-class GoogleLogin(SocialLoginView):
-    adapter_class = GoogleOAuth2Adapter
-    callback_url = "http://localhost:5173/"
-    client_class = OAuth2Client
+def _signed_in_response(user: User, *, status_code: int = 200, extra: dict | None = None):
+    """``{access, user: Me, ...extra}`` + refresh cookie."""
+    pair = issue_tokens(user)
+    body = {"access": pair.access, "user": MeSerializer(get_me(user)).data, **(extra or {})}
+    response = Response(body, status=status_code)
+    set_refresh_cookie(response, pair.refresh)
+    return response
 
-@api_view(['POST'])
-def google_login_code(request):
-    """
-    Authorization Code Flow를 위한 구글 로그인 엔드포인트
-    프론트엔드에서 받은 Authorization Code를 처리
-    """
-    code = request.data.get('code')
-    
-    if not code:
-        return Response(
-            {'error': 'Authorization code is required'}, 
-            status=status.HTTP_400_BAD_REQUEST
+
+def _mark_signed_in(user: User) -> None:
+    update_last_login(None, user)
+    record_attendance(user)
+
+
+class _PublicAuthView(APIView):
+    """Auth endpoints ignore Authorization headers (an expired access token must not block)."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+
+
+class RegisterView(_PublicAuthView):
+    throttle_classes = [RegisterRateThrottle]
+
+    @extend_schema(request=RegisterSerializer, responses={201: _AuthOut})
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        _mark_signed_in(user)
+        return _signed_in_response(user, status_code=status.HTTP_201_CREATED)
+
+
+class LoginView(_PublicAuthView):
+    throttle_classes = [LoginRateThrottle]
+
+    @extend_schema(
+        request=LoginSerializer,
+        responses={200: _AuthOut, 401: OpenApiResponse(description="invalid_credentials")},
+    )
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        username = serializer.validated_data["username"].strip()
+        # usernames are unique case-insensitively, so accept any casing
+        canonical = (
+            User.objects.filter(username__iexact=username)
+            .values_list("username", flat=True)
+            .first()
         )
-    
-    try:
-        import requests as http_requests
-        from urllib.parse import urlencode
-        
-        # 1. Authorization Code를 Access Token으로 교환
-        token_url = 'https://oauth2.googleapis.com/token'
-        token_data = {
-            'code': code,
-            'client_id': os.getenv('GOOGLE_CLIENT_ID'),
-            'client_secret': os.getenv('GOOGLE_CLIENT_SECRET'),
-            'redirect_uri': 'http://localhost:5173',  # 프론트엔드 URL
-            'grant_type': 'authorization_code'
-        }
-        
-        token_response = http_requests.post(token_url, data=token_data)
-        token_json = token_response.json()
-        
-        if 'error' in token_json:
-            return Response(
-                {'error': token_json.get('error_description', 'Token exchange failed')},
-                status=status.HTTP_400_BAD_REQUEST
+        user = authenticate(
+            request,
+            username=canonical or username,
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            raise ApiError(
+                "invalid_credentials",
+                "아이디 또는 비밀번호가 올바르지 않습니다.",
+                status_code=status.HTTP_401_UNAUTHORIZED,
             )
-        
-        access_token = token_json.get('access_token')
-        id_token_str = token_json.get('id_token')
-        
-        # 2. Access Token을 사용하여 사용자 정보 가져오기 (ID Token local verify 대신 API 사용으로 Clock Skew 해결)
-        userinfo_url = 'https://www.googleapis.com/oauth2/v3/userinfo'
-        userinfo_response = http_requests.get(
-            userinfo_url,
-            headers={'Authorization': f'Bearer {access_token}'}
-        )
-        idinfo = userinfo_response.json()
-        
-        if 'error' in idinfo:
-            return Response(
-                {'error': idinfo.get('error_description', 'Failed to get user info')},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        email = idinfo.get('email')
-        name = idinfo.get('name', '')
-        
-        if not email:
-            return Response(
-                {'error': 'Email not found in Google account'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # 3. 사용자 생성 또는 조회
-        user, created = User.objects.get_or_create(
-            email=email,
-            defaults={
-                'username': email.split('@')[0],
-            }
-        )
-        
-        # 4. 토큰 생성
-        token, _ = Token.objects.get_or_create(user=user)
-        
-        return Response({
-            'key': token.key,
-            'user': {
-                'id': user.id,
-                'username': user.username,
-                'email': user.email,
-            }
-        })
-        
-    except Exception as e:
-        print(f"Google login error: {str(e)}")
-        return Response(
-            {'error': str(e)},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
-from .models import Notification
+        _mark_signed_in(user)
+        return _signed_in_response(user)
 
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def notification_read(request, notification_pk):
-    notification = get_object_or_404(Notification, pk=notification_pk)
-    if notification.user != request.user:
-        return Response({'error': 'You do not have permission to access this notification.'}, status=status.HTTP_403_FORBIDDEN)
-    
-    notification.is_read = True
-    notification.save()
-    return Response({'message': 'Notification marked as read.', 'is_read': True})
+
+class TokenRefreshView(_PublicAuthView):
+    @extend_schema(request=None, responses={200: _AccessOut, 401: OpenApiResponse()})
+    def post(self, request):
+        try:
+            _user, pair = rotate_refresh(get_refresh_cookie(request))
+        except RefreshFailed:
+            response = error_response(
+                "token_not_valid",
+                "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+                status.HTTP_401_UNAUTHORIZED,
+            )
+            clear_refresh_cookie(response)
+            return response
+        response = Response({"access": pair.access})
+        set_refresh_cookie(response, pair.refresh)
+        return response
+
+
+class LogoutView(_PublicAuthView):
+    @extend_schema(request=None, responses={204: None})
+    def post(self, request):
+        blacklist_refresh(get_refresh_cookie(request))
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_refresh_cookie(response)
+        return response
+
+
+class GoogleLoginView(_PublicAuthView):
+    throttle_classes = [LoginRateThrottle]
+
+    @extend_schema(
+        request=GoogleLoginSerializer,
+        responses={
+            200: inline_serializer(
+                "GoogleAuthOut",
+                fields={
+                    "access": serializers.CharField(),
+                    "user": MeSerializer(),
+                    "created": serializers.BooleanField(),
+                },
+            ),
+            400: OpenApiResponse(description="invalid_google_token"),
+            409: OpenApiResponse(description="email_conflict"),
+        },
+    )
+    def post(self, request):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            identity = google.verify_credential(serializer.validated_data["credential"])
+        except google.InvalidGoogleToken as exc:
+            raise ApiError("invalid_google_token", "구글 인증 정보가 유효하지 않습니다.") from exc
+        except google.GoogleNotConfigured as exc:
+            raise ApiError(
+                "google_login_disabled",
+                "구글 로그인이 설정되지 않았습니다.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            ) from exc
+        except google.GoogleUnavailable as exc:
+            raise ApiError(
+                "google_unavailable",
+                "구글 인증 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.",
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            ) from exc
+
+        user, created = google_sign_in(identity)
+        _mark_signed_in(user)
+        return _signed_in_response(user, extra={"created": created})
+
+
+class PasswordChangeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request=PasswordChangeSerializer, responses={204: None})
+    def post(self, request):
+        serializer = PasswordChangeSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        change_password(request.user, serializer.validated_data["new_password1"])
+        # every other session is logged out; keep this one alive with a fresh refresh cookie
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        set_refresh_cookie(response, issue_tokens(request.user).refresh)
+        return response
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=MeSerializer)
+    def get(self, request):
+        record_attendance(request.user)
+        return Response(MeSerializer(get_me(request.user)).data)
+
+    @extend_schema(request=MeUpdateSerializer, responses=MeSerializer)
+    def patch(self, request):
+        serializer = MeUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(MeSerializer(get_me(request.user)).data)
+
+    @extend_schema(request=AccountDeleteSerializer, responses={204: None})
+    def delete(self, request):
+        serializer = AccountDeleteSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        logger.info("user %s deleted their account", request.user.pk)
+        delete_account(request.user)
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_refresh_cookie(response)
+        return response

@@ -5,3 +5,6 @@ threads_urlpatterns = []
 
 # /api/v1/comments/<id>/  (wave 2)
 comments_urlpatterns = []
+
+# /api/v1/users/<username>/threads/  (wave 2) — mounted under users/ by config.urls
+user_threads_urlpatterns = []

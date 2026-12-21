@@ -5,16 +5,24 @@ from django.contrib import admin
 from django.urls import include, path
 
 from accounts.urls import auth_urlpatterns, users_urlpatterns
-from books.urls import books_urlpatterns, shelf_urlpatterns
+from books.urls import books_urlpatterns, shelf_urlpatterns, user_shelf_urlpatterns
 from moderation.urls import moderation_urlpatterns, reports_urlpatterns
 from notifications.urls import notifications_urlpatterns
-from recommendations.urls import recommendations_urlpatterns
-from threads.urls import comments_urlpatterns, threads_urlpatterns
+from recommendations.urls import book_similar_urlpatterns, recommendations_urlpatterns
+from threads.urls import (
+    comments_urlpatterns,
+    threads_urlpatterns,
+    user_threads_urlpatterns,
+)
 
 api_v1_patterns = [
     path("auth/", include(auth_urlpatterns)),
     path("users/", include(users_urlpatterns)),
+    # Owned by other apps but nested under the same prefixes (see each app's urls.py).
+    path("users/", include(user_threads_urlpatterns)),
+    path("users/", include(user_shelf_urlpatterns)),
     path("books/", include(books_urlpatterns)),
+    path("books/", include(book_similar_urlpatterns)),
     path("shelf/", include(shelf_urlpatterns)),
     path("threads/", include(threads_urlpatterns)),
     path("comments/", include(comments_urlpatterns)),

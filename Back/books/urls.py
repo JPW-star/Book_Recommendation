@@ -6,3 +6,6 @@ books_urlpatterns = []
 
 # /api/v1/shelf/  (wave 2: my shelf list)
 shelf_urlpatterns = []
+
+# /api/v1/users/<username>/shelf/  (wave 2: public shelf list) — mounted under users/ by config.urls
+user_shelf_urlpatterns = []

@@ -9,6 +9,7 @@
 | 항목 | 내용 |
 |---|---|
 | 기간 | 팀 개발 2025.11 ~ 12, 개인 리팩토링 2026.12 |
+| 인원 | 2명 |
 | 제 역할 | 백엔드, AI 추천 |
 | 기술 | Django REST Framework, Vue 3, ChromaDB, OpenAI API |
 | 수상 | SSAFY 1학기 관통 프로젝트 우수상 |
